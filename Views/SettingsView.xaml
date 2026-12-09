@@ -316,6 +316,12 @@
           </StackPanel>
 
           <StackPanel Style="{StaticResource Section}">
+            <TextBlock Text="UPDATES" Style="{StaticResource SectionTitle}"/>
+            <CheckBox Content="Look for a new version when Husnexa starts" IsChecked="{Binding CheckUpdatesAtStart}"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Only asks GitHub for the newest release number. Nothing about you or your files is sent."/>
+          </StackPanel>
+
+          <StackPanel Style="{StaticResource Section}">
             <TextBlock Text="FFMPEG COMMAND" Style="{StaticResource SectionTitle}"/>
             <Border Background="{DynamicResource CodeBgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
                     CornerRadius="10" Padding="12,10">

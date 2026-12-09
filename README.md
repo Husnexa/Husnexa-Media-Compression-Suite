@@ -38,6 +38,7 @@ Also:
 - Windows notification when a batch finishes.
 - Saved presets, live FFmpeg command preview and log.
 - Dark and light theme, or follow Windows. Works fully from the keyboard and with a screen reader.
+- Update check: when a newer release is published here, the app shows **Update now** in the sidebar and installs it. It only asks GitHub for the newest version number, and you can switch it off in the settings.
 
 ---
 

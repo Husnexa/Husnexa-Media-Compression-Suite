@@ -1,0 +1,154 @@
+﻿using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Text.Json;
+
+namespace Husnexa.Services;
+
+/// <summary>A newer release found on GitHub.</summary>
+public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? InstallerUrl, string Notes);
+
+/// <summary>
+/// Looks for a newer release on GitHub and, when asked, downloads and starts its installer.
+/// Only the public release list is read: nothing about the user or the PC is sent.
+/// </summary>
+public static class UpdateService
+{
+    private const string Latest = "https://api.github.com/repos/Husnexa/Husnexa-Media-Compression-Suite/releases/latest";
+
+    private static readonly string PrefFile =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Husnexa", "updates.json");
+
+    private sealed record Pref(bool CheckAtStart = true);
+
+    private static readonly HttpClient Http = Create();
+
+    private static HttpClient Create()
+    {
+        var c = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("Husnexa-update-check");
+        c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return c;
+    }
+
+    // ── The "check at start" choice ──────────────────────────────────────────
+    public static bool LoadCheckAtStart()
+    {
+        try { return !File.Exists(PrefFile) || (JsonSerializer.Deserialize<Pref>(File.ReadAllText(PrefFile))?.CheckAtStart ?? true); }
+        catch { return true; }
+    }
+
+    public static void SaveCheckAtStart(bool on)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(PrefFile)!);
+            File.WriteAllText(PrefFile, JsonSerializer.Serialize(new Pref(on)));
+        }
+        catch { /* not worth an error */ }
+    }
+
+    // ── Comparing versions ───────────────────────────────────────────────────
+    /// <summary>"v1.2.3", "1.2" and "V1.2.3-beta" all become a Version; anything else is null.</summary>
+    public static Version? ParseTag(string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) return null;
+        var t = tag.Trim().TrimStart('v', 'V');
+        var dash = t.IndexOfAny(['-', '+']);
+        if (dash >= 0) t = t[..dash];
+        return Version.TryParse(t, out var v) ? v : null;
+    }
+
+    public static bool IsNewer(string? tag, Version current) =>
+        ParseTag(tag) is { } v && Normalise(v) > Normalise(current);
+
+    private static Version Normalise(Version v) => new(Math.Max(v.Major, 0), Math.Max(v.Minor, 0), Math.Max(v.Build, 0));
+
+    // ── Asking GitHub ────────────────────────────────────────────────────────
+    /// <summary>Reads the release JSON GitHub returns. Public so a test can feed it a sample.</summary>
+    public static UpdateInfo? Read(string json, Version current)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.TryGetProperty("draft", out var d) && d.GetBoolean()) return null;
+        if (root.TryGetProperty("prerelease", out var p) && p.GetBoolean()) return null;
+
+        var tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() : null;
+        if (!IsNewer(tag, current)) return null;
+
+        string? installer = null;
+        if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+                if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                    name.Contains("Setup", StringComparison.OrdinalIgnoreCase))
+                {
+                    installer = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
+                    break;
+                }
+            }
+
+        var page  = root.TryGetProperty("html_url", out var h) ? h.GetString() ?? "" : "";
+        var notes = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+        return new UpdateInfo(ParseTag(tag)!, tag!, page, installer, notes);
+    }
+
+    /// <summary>The newest release if it is newer than <paramref name="current"/>, otherwise null. Never throws.</summary>
+    public static async Task<(UpdateInfo? update, string? error)> CheckAsync(Version current, CancellationToken ct = default)
+    {
+        try
+        {
+            var json = await Http.GetStringAsync(Latest, ct).ConfigureAwait(false);
+            return (Read(json, current), null);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return (null, null);   // no release published yet
+        }
+        catch (Exception ex)
+        {
+            return (null, ex is TaskCanceledException ? "No answer from GitHub" : "Could not reach GitHub");
+        }
+    }
+
+    // ── Installing ───────────────────────────────────────────────────────────
+    /// <summary>Downloads the installer to a temp folder and starts it. Returns false when there is no installer to fetch.</summary>
+    public static async Task<bool> InstallAsync(UpdateInfo update, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        if (update.InstallerUrl is null) return false;
+
+        var dir = Path.Combine(Path.GetTempPath(), "HusnexaUpdate");
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, Path.GetFileName(new Uri(update.InstallerUrl).LocalPath));
+
+        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Husnexa-update-check");
+        using var resp = await client.GetAsync(update.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+
+        var total = resp.Content.Headers.ContentLength ?? 0;
+        await using (var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+        await using (var dst = File.Create(file))
+        {
+            var buf = new byte[81920];
+            long done = 0;
+            int n;
+            while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
+            {
+                await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
+                done += n;
+                if (total > 0) progress?.Report(done * 100.0 / total);
+            }
+        }
+
+        Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+        return true;
+    }
+
+    public static void OpenPage(UpdateInfo update)
+    {
+        if (update.PageUrl.StartsWith("https://github.com/", StringComparison.Ordinal))
+            Process.Start(new ProcessStartInfo(update.PageUrl) { UseShellExecute = true });
+    }
+}

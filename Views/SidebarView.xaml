@@ -6,6 +6,9 @@
     <c:EqualsBool x:Key="EqBool"/>
     <c:BoolVis    x:Key="BoolVis"/>
     <c:HexBrush   x:Key="Hex"/>
+    <c:BoolVis    x:Key="NotVis" Invert="True"/>
+    <c:NotBool    x:Key="Not"/>
+    <c:TextVis    x:Key="TextVis"/>
 
     <Style x:Key="ToolRow" TargetType="Button" BasedOn="{StaticResource GhostButton}">
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -154,6 +157,39 @@
               <TextBlock Text="{Binding HardwareLabel}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
             </StackPanel>
           </Grid>
+
+          <!-- Updates -->
+          <StackPanel Margin="0,12,0,0">
+            <Border CornerRadius="10" Padding="10,8" Background="{DynamicResource AccentSoftBrush}"
+                    Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolVis}}">
+              <StackPanel>
+                <TextBlock Text="{Binding UpdateText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}"
+                           TextWrapping="Wrap"/>
+                <Button Content="Update now" Style="{StaticResource TagButton}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                        IsEnabled="{Binding UpdateBusy, Converter={StaticResource Not}}"
+                        ToolTip="Download the new installer and run it"
+                        Command="{Binding InstallUpdateCommand}"/>
+              </StackPanel>
+            </Border>
+            <Button Content="Check for updates" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" FontSize="11.5"
+                    Command="{Binding CheckForUpdatesCommand}" ToolTip="Look for a newer version on GitHub"
+                    Visibility="{Binding UpdateAvailable, Converter={StaticResource NotVis}}"/>
+            <TextBlock Text="{Binding UpdateText}" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" Margin="2,2,0,0" TextWrapping="Wrap">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Visibility" Value="Visible"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding UpdateAvailable}" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding UpdateText}" Value="">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </StackPanel>
 
           <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,12,0,10"/>
           <Grid>

@@ -141,6 +141,8 @@ public sealed partial class MainViewModel : ObservableObject
                 _arrivedEarly.Clear();
             }
 
+            _ = CheckUpdatesQuietlyAsync();   // runs alongside the hardware scan; never blocks start-up
+
             await FindHardwareAsync();
 
             try
