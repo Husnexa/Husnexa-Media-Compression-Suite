@@ -1,0 +1,16 @@
+# Build outputs
+bin/
+obj/
+publish/
+dist/
+
+# FFmpeg / MediaInfo binaries (fetched by scripts/get-tools.ps1 or CI, not committed)
+Assets/ffmpeg/
+Assets/mediainfo/
+
+# User data
+*.user
+.vs/
+
+# Local review notes
+.unslop-anything/

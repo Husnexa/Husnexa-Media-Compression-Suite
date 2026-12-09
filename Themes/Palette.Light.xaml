@@ -1,0 +1,46 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Husnexa "Daylight" palette. Same keys as Palette.Dark.xaml — only the values differ. -->
+
+  <Color x:Key="AccentColor">#5B4BEA</Color>
+  <Color x:Key="Accent2Color">#0891B2</Color>
+  <Color x:Key="ShadowColor">#2A3358</Color>
+
+  <SolidColorBrush x:Key="BgBrush"          Color="#F3F4FA"/>
+  <SolidColorBrush x:Key="SidebarBrush"     Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="SurfaceBrush"     Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Surface2Brush"    Color="#F0F2F9"/>
+  <SolidColorBrush x:Key="RaisedBrush"      Color="#E6E9F4"/>
+  <SolidColorBrush x:Key="LineBrush"        Color="#E1E5F0"/>
+  <SolidColorBrush x:Key="LineStrongBrush"  Color="#C9D0E4"/>
+
+  <SolidColorBrush x:Key="TextBrush"        Color="#141A2C"/>
+  <SolidColorBrush x:Key="Text2Brush"       Color="#4A536F"/>
+  <SolidColorBrush x:Key="Text3Brush"       Color="#7B85A2"/>
+
+  <SolidColorBrush x:Key="AccentBrush"      Color="#5B4BEA"/>
+  <SolidColorBrush x:Key="AccentTextBrush"  Color="#4637CF"/>
+  <SolidColorBrush x:Key="AccentSoftBrush"  Color="#1A5B4BEA"/>
+  <SolidColorBrush x:Key="OnAccentBrush"    Color="#FFFFFF"/>
+  <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#6A5AF2" Offset="0"/>
+    <GradientStop Color="#0891B2" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="HeroGlowBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#1A5B4BEA" Offset="0"/>
+    <GradientStop Color="#120891B2" Offset="1"/>
+  </LinearGradientBrush>
+
+  <SolidColorBrush x:Key="SuccessBrush"     Color="#059669"/>
+  <SolidColorBrush x:Key="SuccessSoftBrush" Color="#1F059669"/>
+  <SolidColorBrush x:Key="WarnBrush"        Color="#C2680A"/>
+  <SolidColorBrush x:Key="WarnSoftBrush"    Color="#26D97706"/>
+  <SolidColorBrush x:Key="DangerBrush"      Color="#DC2626"/>
+  <SolidColorBrush x:Key="DangerSoftBrush"  Color="#1FDC2626"/>
+  <SolidColorBrush x:Key="InfoBrush"        Color="#0891B2"/>
+  <SolidColorBrush x:Key="InfoSoftBrush"    Color="#1F0891B2"/>
+
+  <SolidColorBrush x:Key="ScrimBrush"       Color="#8C1B2038"/>
+  <SolidColorBrush x:Key="CodeBgBrush"      Color="#EEF0F8"/>
+  <SolidColorBrush x:Key="HoverBrush"       Color="#0F141A2C"/>
+</ResourceDictionary>

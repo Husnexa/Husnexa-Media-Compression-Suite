@@ -1,0 +1,330 @@
+<UserControl x:Class="Husnexa.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Husnexa.Converters"
+             xmlns:core="clr-namespace:Husnexa.Core">
+  <UserControl.Resources>
+    <c:EqualsBool x:Key="EqBool"/>
+    <c:EqualsVis  x:Key="EqVis"/>
+    <c:TextVis    x:Key="TextVis"/>
+    <c:BoolVis    x:Key="BoolVis"/>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+      <Setter Property="Margin" Value="2,0,0,9"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="2,8,0,0"/>
+    </Style>
+    <Style x:Key="Section" TargetType="StackPanel">
+      <Setter Property="Margin" Value="0,0,0,24"/>
+    </Style>
+    <Style x:Key="TileTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style x:Key="TileSub" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+      <Setter Property="Margin" Value="0,2,0,0"/>
+    </Style>
+  </UserControl.Resources>
+
+  <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <!-- Title + file-type tabs -->
+      <StackPanel Grid.Row="0" Margin="24,24,24,14">
+        <TextBlock Text="Output settings" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="Bold"
+                   Foreground="{DynamicResource TextBrush}"/>
+        <TextBlock Text="Each file uses the settings for its type" FontSize="12" Margin="0,3,0,14" Foreground="{DynamicResource Text2Brush}"/>
+        <Border Style="{StaticResource Segments}">
+          <UniformGrid Rows="1">
+            <RadioButton GroupName="kind" Content="Video" Style="{StaticResource SegmentRadio}"
+                         IsChecked="{Binding Settings.Tab, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:MediaKind.Video}}"/>
+            <RadioButton GroupName="kind" Content="Image" Style="{StaticResource SegmentRadio}"
+                         IsChecked="{Binding Settings.Tab, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:MediaKind.Image}}"/>
+            <RadioButton GroupName="kind" Content="Audio" Style="{StaticResource SegmentRadio}"
+                         IsChecked="{Binding Settings.Tab, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:MediaKind.Audio}}"/>
+          </UniformGrid>
+        </Border>
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24,4,24,24">
+
+          <!-- ══════════ VIDEO ══════════ -->
+          <StackPanel Visibility="{Binding Settings.Tab, Converter={StaticResource EqVis}, ConverterParameter=Video}">
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="VIDEO CODEC" Style="{StaticResource SectionTitle}"/>
+              <UniformGrid Columns="2">
+                <RadioButton GroupName="codec" Style="{StaticResource TileRadio}" AutomationProperties.Name="H.264"
+                             IsChecked="{Binding Settings.Codec, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:VideoCodec.H264}}">
+                  <StackPanel><TextBlock Text="H.264" Style="{StaticResource TileTitle}"/><TextBlock Text="Universal · libx264" Style="{StaticResource TileSub}"/></StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="codec" Style="{StaticResource TileRadio}" AutomationProperties.Name="H.265"
+                             IsChecked="{Binding Settings.Codec, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:VideoCodec.H265}}">
+                  <StackPanel><TextBlock Text="H.265" Style="{StaticResource TileTitle}"/><TextBlock Text="50% smaller · HEVC" Style="{StaticResource TileSub}"/></StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="codec" Style="{StaticResource TileRadio}" AutomationProperties.Name="VP9"
+                             IsChecked="{Binding Settings.Codec, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:VideoCodec.VP9}}">
+                  <StackPanel><TextBlock Text="VP9" Style="{StaticResource TileTitle}"/><TextBlock Text="Open · WebM output" Style="{StaticResource TileSub}"/></StackPanel>
+                </RadioButton>
+                <RadioButton GroupName="codec" Style="{StaticResource TileRadio}" AutomationProperties.Name="AV1"
+                             IsChecked="{Binding Settings.Codec, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:VideoCodec.AV1}}">
+                  <StackPanel><TextBlock Text="AV1" Style="{StaticResource TileTitle}"/><TextBlock Text="Best ratio · slow" Style="{StaticResource TileSub}"/></StackPanel>
+                </RadioButton>
+              </UniformGrid>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="QUALITY" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Segments}">
+                <UniformGrid Rows="1">
+                  <RadioButton GroupName="rate" Content="CRF" Style="{StaticResource SegmentRadio}"
+                               IsChecked="{Binding Settings.Rate, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:RateMode.Crf}}"/>
+                  <RadioButton GroupName="rate" Content="Bitrate" Style="{StaticResource SegmentRadio}"
+                               IsChecked="{Binding Settings.Rate, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:RateMode.Bitrate}}"/>
+                  <RadioButton GroupName="rate" Content="File size" Style="{StaticResource SegmentRadio}"
+                               IsChecked="{Binding Settings.Rate, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:RateMode.TargetSize}}"/>
+                </UniformGrid>
+              </Border>
+
+              <!-- CRF -->
+              <StackPanel Margin="0,16,0,0" Visibility="{Binding Settings.Rate, Converter={StaticResource EqVis}, ConverterParameter=Crf}">
+                <Grid>
+                  <TextBlock Text="Quality level" FontSize="12.5" Foreground="{DynamicResource Text2Brush}"/>
+                  <Border HorizontalAlignment="Right" CornerRadius="8" Padding="10,3" Background="{DynamicResource AccentSoftBrush}">
+                    <TextBlock Text="{Binding Settings.Crf}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}"/>
+                  </Border>
+                </Grid>
+                <Slider Minimum="0" Maximum="51" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,8,0,0"
+                        Value="{Binding Settings.Crf, Mode=TwoWay}"
+                        AutomationProperties.Name="Quality, CRF. Lower is better quality"/>
+                <Grid Margin="2,0,2,0">
+                  <TextBlock Text="lossless" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Left"/>
+                  <TextBlock Text="balanced" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="smallest" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Right"/>
+                </Grid>
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="18 or lower = no visible difference from the original. Higher numbers make smaller files but a softer picture."/>
+              </StackPanel>
+
+              <!-- Bitrate -->
+              <StackPanel Margin="0,16,0,0" Orientation="Horizontal"
+                          Visibility="{Binding Settings.Rate, Converter={StaticResource EqVis}, ConverterParameter=Bitrate}">
+                <TextBox Width="110" Text="{Binding Settings.VideoKbps, UpdateSourceTrigger=LostFocus}"
+                         AutomationProperties.Name="Video bitrate in kbps"/>
+                <TextBlock Text=" kbps" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Text2Brush}"/>
+              </StackPanel>
+
+              <!-- Target size -->
+              <StackPanel Margin="0,16,0,0" Orientation="Horizontal"
+                          Visibility="{Binding Settings.Rate, Converter={StaticResource EqVis}, ConverterParameter=TargetSize}">
+                <TextBox Width="110" Text="{Binding Settings.TargetMb, UpdateSourceTrigger=LostFocus}"
+                         AutomationProperties.Name="Target size in MB"/>
+                <TextBlock Text="{Binding Settings.TargetSizeHint}" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Text2Brush}"/>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="RESOLUTION" Style="{StaticResource SectionTitle}"/>
+              <Border Style="{StaticResource Segments}">
+                <UniformGrid Rows="1">
+                  <RadioButton GroupName="frame" Content="Original" Style="{StaticResource SegmentRadio}"
+                               IsChecked="{Binding Settings.Frame, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:FrameSize.Original}}"/>
+                  <RadioButton GroupName="frame" Content="Preset" Style="{StaticResource SegmentRadio}"
+                               IsChecked="{Binding Settings.Frame, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:FrameSize.Preset}}"/>
+                  <RadioButton GroupName="frame" Content="Custom" Style="{StaticResource SegmentRadio}"
+                               IsChecked="{Binding Settings.Frame, Mode=TwoWay, Converter={StaticResource EqBool}, ConverterParameter={x:Static core:FrameSize.Custom}}"/>
+                </UniformGrid>
+              </Border>
+
+              <ComboBox Margin="0,14,0,0" SelectedIndex="{Binding Settings.SizeIndex}" AutomationProperties.Name="Resolution"
+                        Visibility="{Binding Settings.Frame, Converter={StaticResource EqVis}, ConverterParameter=Preset}">
+                <ComboBoxItem Content="4K (3840×2160)"/>
+                <ComboBoxItem Content="1080p (1920×1080)"/>
+                <ComboBoxItem Content="720p (1280×720)"/>
+                <ComboBoxItem Content="480p (854×480)"/>
+                <ComboBoxItem Content="360p (640×360)"/>
+              </ComboBox>
+
+              <StackPanel Margin="0,14,0,0" Visibility="{Binding Settings.Frame, Converter={StaticResource EqVis}, ConverterParameter=Custom}">
+                <StackPanel Orientation="Horizontal">
+                  <TextBox Width="84" Text="{Binding Settings.CustomWidth, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Width in pixels"/>
+                  <TextBlock Text="  ×  " VerticalAlignment="Center" Foreground="{DynamicResource Text3Brush}"/>
+                  <TextBox Width="84" Text="{Binding Settings.CustomHeight, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Height in pixels"/>
+                </StackPanel>
+                <CheckBox Content="Maintain aspect ratio" Margin="0,12,0,0" IsChecked="{Binding Settings.KeepAspect}"/>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="AUDIO" Style="{StaticResource SectionTitle}"/>
+              <Border CornerRadius="10" Padding="12,9" Margin="0,0,0,10" Background="{DynamicResource InfoSoftBrush}"
+                      Visibility="{Binding Settings.IsWebmCodec, Converter={StaticResource BoolVis}}">
+                <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextBrush}">
+                  <Run Text="VP9 → WebM file. Its audio must be Opus:" FontWeight="SemiBold"/>
+                  <Run Text=" Opus audio is kept as-is, other audio becomes high-quality Opus."/>
+                </TextBlock>
+              </Border>
+              <ComboBox SelectedIndex="{Binding Settings.AudioIndex}" AutomationProperties.Name="Audio">
+                <ComboBoxItem Content="Keep original  (no quality loss)"/>
+                <ComboBoxItem Content="AAC"/>
+                <ComboBoxItem Content="MP3"/>
+                <ComboBoxItem Content="Opus"/>
+                <ComboBoxItem Content="Strip audio (video only)"/>
+              </ComboBox>
+              <StackPanel Margin="0,14,0,0" Visibility="{Binding Settings.AudioIndex, Converter={StaticResource EqVis}, ConverterParameter=1|2|3}">
+                <Grid>
+                  <TextBlock Text="Bitrate" FontSize="12.5" Foreground="{DynamicResource Text2Brush}"/>
+                  <TextBlock HorizontalAlignment="Right" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}">
+                    <Run Text="{Binding Settings.AudioKbps, Mode=OneWay}"/><Run Text=" kbps"/>
+                  </TextBlock>
+                </Grid>
+                <Slider Minimum="32" Maximum="320" TickFrequency="16" IsSnapToTickEnabled="True" Margin="0,6,0,0"
+                        Value="{Binding Settings.AudioKbps, Mode=TwoWay}" AutomationProperties.Name="Audio bitrate"/>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="TRIM  (OPTIONAL)" Style="{StaticResource SectionTitle}"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="Start  0:00" FontSize="11" Foreground="{DynamicResource Text3Brush}" Margin="2,0,0,5"/>
+                  <TextBox Text="{Binding Settings.TrimFromText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Trim start"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="End  (full)" FontSize="11" Foreground="{DynamicResource Text3Brush}" Margin="2,0,0,5"/>
+                  <TextBox Text="{Binding Settings.TrimToText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Trim end"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Style="{StaticResource Hint}" Text="Keeps only this part of every video / audio file. Times like 1:30 or 90."/>
+              <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource DangerBrush}" Text="{Binding Settings.TrimError}"
+                         Visibility="{Binding Settings.TrimError, Converter={StaticResource TextVis}}"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="CUSTOM FFMPEG FLAGS" Style="{StaticResource SectionTitle}"/>
+              <TextBox Text="{Binding Settings.ExtraFlags, UpdateSourceTrigger=PropertyChanged}"
+                       FontFamily="{StaticResource MonoFont}" FontSize="12" AutomationProperties.Name="Custom FFmpeg flags"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ══════════ IMAGE ══════════ -->
+          <StackPanel Visibility="{Binding Settings.Tab, Converter={StaticResource EqVis}, ConverterParameter=Image}">
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="FORMAT" Style="{StaticResource SectionTitle}"/>
+              <ComboBox SelectedIndex="{Binding Settings.ImageFormatIndex}" AutomationProperties.Name="Image format">
+                <ComboBoxItem Content="WebP  (smallest, recommended)"/>
+                <ComboBoxItem Content="WebP lossless  (no quality loss)"/>
+                <ComboBoxItem Content="JPEG  (works everywhere)"/>
+                <ComboBoxItem Content="PNG  (lossless)"/>
+                <ComboBoxItem Content="Same as original"/>
+              </ComboBox>
+              <TextBlock Style="{StaticResource Hint}"
+                         Visibility="{Binding Settings.ImageFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=1}"
+                         Text="Every pixel stays identical. Great for PNG screenshots and graphics (about 25–30% smaller). Photos (JPG) usually get bigger — use normal WebP for those."/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}"
+                        Visibility="{Binding Settings.ImageFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=0|2|4}">
+              <TextBlock Text="QUALITY" Style="{StaticResource SectionTitle}"/>
+              <Grid>
+                <TextBlock Text="Image quality" FontSize="12.5" Foreground="{DynamicResource Text2Brush}"/>
+                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="10,3" Background="{DynamicResource AccentSoftBrush}">
+                  <TextBlock Text="{Binding Settings.ImageQuality}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}"/>
+                </Border>
+              </Grid>
+              <Slider Minimum="1" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,8,0,0"
+                      Value="{Binding Settings.ImageQuality, Mode=TwoWay}" AutomationProperties.Name="Image quality"/>
+              <Grid Margin="2,0">
+                <TextBlock Text="smallest" FontSize="10.5" Foreground="{DynamicResource Text3Brush}"/>
+                <TextBlock Text="best" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Right"/>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="MAX SIZE (LONG SIDE)" Style="{StaticResource SectionTitle}"/>
+              <ComboBox SelectedIndex="{Binding Settings.ImageSizeIndex}" AutomationProperties.Name="Maximum image size">
+                <ComboBoxItem Content="Keep original size"/>
+                <ComboBoxItem Content="3840 px  (4K)"/>
+                <ComboBoxItem Content="2560 px"/>
+                <ComboBoxItem Content="1920 px  (Full HD)"/>
+                <ComboBoxItem Content="1280 px"/>
+                <ComboBoxItem Content="1080 px  (social media)"/>
+              </ComboBox>
+              <TextBlock Style="{StaticResource Hint}" Text="Photo details (camera, GPS location) are removed."/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ══════════ AUDIO FILES ══════════ -->
+          <StackPanel Visibility="{Binding Settings.Tab, Converter={StaticResource EqVis}, ConverterParameter=Audio}">
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="FORMAT" Style="{StaticResource SectionTitle}"/>
+              <ComboBox SelectedIndex="{Binding Settings.SoundFormatIndex}" AutomationProperties.Name="Audio format">
+                <ComboBoxItem Content="Lossless  (no quality loss)"/>
+                <ComboBoxItem Content="MP3  (plays everywhere)"/>
+                <ComboBoxItem Content="AAC  .m4a  (better quality per MB)"/>
+                <ComboBoxItem Content="Opus  (smallest, for voice)"/>
+              </ComboBox>
+              <TextBlock Style="{StaticResource Hint}"
+                         Visibility="{Binding Settings.SoundFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=0}"
+                         Text="WAV / FLAC become FLAC — about half the size, sound identical bit for bit. MP3, M4A and other already-compressed files are kept exactly as they are (only cover art is removed), because shrinking them further always costs quality."/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}" Visibility="{Binding Settings.SoundFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=1|2|3}">
+              <TextBlock Text="BITRATE" Style="{StaticResource SectionTitle}"/>
+              <Grid>
+                <TextBlock Text="Audio bitrate" FontSize="12.5" Foreground="{DynamicResource Text2Brush}"/>
+                <TextBlock HorizontalAlignment="Right" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}">
+                  <Run Text="{Binding Settings.SoundKbps, Mode=OneWay}"/><Run Text=" kbps"/>
+                </TextBlock>
+              </Grid>
+              <Slider Minimum="32" Maximum="320" TickFrequency="16" IsSnapToTickEnabled="True" Margin="0,6,0,0"
+                      Value="{Binding Settings.SoundKbps, Mode=TwoWay}" AutomationProperties.Name="Audio bitrate"/>
+              <CheckBox Margin="0,14,0,0" IsChecked="{Binding Settings.SoundMono}" Content="Mono  (good for voice notes, podcasts)"/>
+            </StackPanel>
+
+            <StackPanel Style="{StaticResource Section}">
+              <TextBlock Text="TRIM  (OPTIONAL)" Style="{StaticResource SectionTitle}"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBox Text="{Binding Settings.TrimFromText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Trim start"/>
+                <TextBox Grid.Column="2" Text="{Binding Settings.TrimToText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Trim end"/>
+              </Grid>
+              <TextBlock Style="{StaticResource Hint}" Text="Start and end, like 0:30 and 1:30. Leave empty to keep the whole file."/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ══════════ OUTPUT (all kinds) ══════════ -->
+          <StackPanel Style="{StaticResource Section}">
+            <TextBlock Text="OUTPUT FILES" Style="{StaticResource SectionTitle}"/>
+            <CheckBox Content="Add _compressed suffix to filename" IsChecked="{Binding Settings.AddSuffix}" Margin="0,0,0,10"/>
+            <CheckBox Content="Open output folder when done" IsChecked="{Binding Settings.OpenWhenDone}"/>
+          </StackPanel>
+
+          <StackPanel Style="{StaticResource Section}">
+            <TextBlock Text="FFMPEG COMMAND" Style="{StaticResource SectionTitle}"/>
+            <Border Background="{DynamicResource CodeBgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                    CornerRadius="10" Padding="12,10">
+              <TextBlock Text="{Binding Settings.CommandPreview}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                         TextWrapping="Wrap" Foreground="{DynamicResource Text2Brush}"/>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Border>
+</UserControl>

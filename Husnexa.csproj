@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Husnexa</AssemblyName>
+    <RootNamespace>Husnexa</RootNamespace>
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Authors>M.Husnan</Authors>
+    <Copyright>Copyright (c) 2026 M.Husnan. MIT License.</Copyright>
+    <Description>Husnexa - Media Compression Suite</Description>
+    <!-- Shown in Task Manager, file Properties and "Open with" -->
+    <Product>Husnexa - Media Compression Suite</Product>
+    <AssemblyTitle>Husnexa - Media Compression Suite</AssemblyTitle>
+    <!-- Version shows as plain "1.0.0" (no git commit id appended) -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.135" />
+  </ItemGroup>
+
+  <!--
+    Run scripts\get-tools.ps1 ONCE before building to download MediaInfo.exe
+    into Assets\mediainfo\. After that, every build and publish bundles it.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\mediainfo\MediaInfo.exe"
+                      LogicalName="Husnexa.Assets.MediaInfo.exe"
+                      Condition="Exists('Assets\mediainfo\MediaInfo.exe')"/>
+  </ItemGroup>
+
+  <!-- Icon and other WPF resources -->
+  <ItemGroup>
+    <Resource Include="Assets\icon.ico"/>
+    <Resource Include="Assets\logo.png"/>
+  </ItemGroup>
+
+  <!--
+    FFmpeg binaries embedded directly into the assembly.
+    Run scripts\get-tools.ps1 ONCE before building to download ffmpeg.exe + ffprobe.exe
+    into Assets\ffmpeg\. After that, every build and publish is fully self-contained.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\ffmpeg\ffmpeg.exe"
+                      LogicalName="Husnexa.Assets.ffmpeg.exe"
+                      Condition="Exists('Assets\ffmpeg\ffmpeg.exe')"/>
+    <EmbeddedResource Include="Assets\ffmpeg\ffprobe.exe"
+                      LogicalName="Husnexa.Assets.ffprobe.exe"
+                      Condition="Exists('Assets\ffmpeg\ffprobe.exe')"/>
+
+  </ItemGroup>
+
+</Project>

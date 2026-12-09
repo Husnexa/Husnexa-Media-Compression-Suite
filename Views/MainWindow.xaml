@@ -1,0 +1,260 @@
+﻿<Window x:Class="Husnexa.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Husnexa.ViewModels"
+        xmlns:c="clr-namespace:Husnexa.Converters"
+        xmlns:m="clr-namespace:Husnexa.Models"
+        xmlns:v="clr-namespace:Husnexa.Views"
+        Title="Husnexa - Media Compression Suite"
+        Width="1280" Height="820" MinWidth="1040" MinHeight="640"
+        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
+        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen" AllowDrop="True">
+
+  <Window.DataContext>
+    <vm:MainViewModel/>
+  </Window.DataContext>
+
+  <Window.Resources>
+    <c:BoolVis     x:Key="BoolVis"/>
+    <c:EqualsVis   x:Key="EqVis"/>
+    <c:NullVis     x:Key="NullVis"/>
+    <c:TextVis     x:Key="TextVis"/>
+    <c:PositiveVis x:Key="PositiveVis"/>
+  </Window.Resources>
+
+  <Grid>
+
+    <!-- ═══════════════ SHELL ═══════════════ -->
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="228"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+
+      <v:SidebarView Grid.Column="0"/>
+
+      <v:CompressView Grid.Column="1" Visibility="{Binding CurrentPage, Converter={StaticResource EqVis}, ConverterParameter=Compress}"/>
+      <v:HistoryView  Grid.Column="1" Grid.ColumnSpan="2" Visibility="{Binding CurrentPage, Converter={StaticResource EqVis}, ConverterParameter=History}"/>
+
+      <v:SettingsView Grid.Column="2" Width="368" Visibility="{Binding CurrentPage, Converter={StaticResource EqVis}, ConverterParameter=Compress}"/>
+    </Grid>
+
+    <!-- ═══════════════ FIRST-RUN UNPACK ═══════════════ -->
+    <Grid Background="{DynamicResource ScrimBrush}" Visibility="{Binding IsUnpacking, Converter={StaticResource BoolVis}}">
+      <Border Style="{StaticResource Card}" Width="380" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Effect="{StaticResource PopShadow}">
+        <StackPanel>
+          <TextBlock Text="Getting ready…" FontFamily="{StaticResource DisplayFont}" FontSize="19" FontWeight="Bold"/>
+          <TextBlock Text="Unpacking the compression engine. This only happens the first time." FontSize="12.5" Margin="0,6,0,18"
+                     TextWrapping="Wrap" Foreground="{DynamicResource Text2Brush}"/>
+          <ProgressBar Value="{Binding UnpackProgress}"/>
+          <TextBlock Text="{Binding UnpackMessage}" FontSize="11.5" Margin="0,10,0,0" Foreground="{DynamicResource Text3Brush}"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- ═══════════════ PRESETS DRAWER ═══════════════ -->
+    <Grid x:Name="PresetsOverlay" Visibility="{Binding ShowPresets, Converter={StaticResource BoolVis}}">
+      <Rectangle Fill="{DynamicResource ScrimBrush}" MouseLeftButtonDown="Scrim_Presets"/>
+      <Border HorizontalAlignment="Right" Width="400" Background="{DynamicResource SidebarBrush}"
+              BorderBrush="{DynamicResource LineStrongBrush}" BorderThickness="1,0,0,0" Effect="{StaticResource PopShadow}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+          <Grid Margin="26,24,22,14">
+            <TextBlock Text="Presets" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Button Content="✕  Close" Style="{StaticResource GhostButton}" HorizontalAlignment="Right" Command="{Binding TogglePresetsCommand}"/>
+          </Grid>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="26,0,26,16">
+              <TextBlock Text="BUILT-IN" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Text3Brush}" Margin="2,4,0,9"/>
+              <ItemsControl ItemsSource="{Binding Settings.BuiltInPresets}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type m:Preset}">
+                    <Button Style="{StaticResource RowButton}" Margin="0,0,0,8" Click="PresetRow_Click" AutomationProperties.Name="{Binding Name}">
+                      <Border Style="{StaticResource Card}" CornerRadius="12" Padding="14,11">
+                        <Grid>
+                          <StackPanel>
+                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="{Binding Summary}" FontSize="11.5" Margin="0,3,0,0" Foreground="{DynamicResource Text3Brush}"/>
+                          </StackPanel>
+                          <Border HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="999" Padding="8,2" Background="{DynamicResource RaisedBrush}">
+                            <TextBlock Text="{Binding Badge}" FontSize="11" Foreground="{DynamicResource Text2Brush}"/>
+                          </Border>
+                        </Grid>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Text="SAVED" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Text3Brush}" Margin="2,16,0,9"/>
+              <TextBlock Text="Presets you save will appear here." FontSize="12" Foreground="{DynamicResource Text3Brush}" Margin="2,0,0,8"
+                         Visibility="{Binding Settings.MyPresets.Count, Converter={StaticResource PositiveVis}, ConverterParameter=invert}"/>
+              <ItemsControl ItemsSource="{Binding Settings.MyPresets}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type m:Preset}">
+                    <Grid Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <Button Style="{StaticResource RowButton}" Click="PresetRow_Click" AutomationProperties.Name="{Binding Name}">
+                        <Border Style="{StaticResource Card}" CornerRadius="12" Padding="14,11">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="{Binding Summary}" FontSize="11.5" Margin="0,3,0,0" Foreground="{DynamicResource Text3Brush}"/>
+                          </StackPanel>
+                        </Border>
+                      </Button>
+                      <Button Grid.Column="1" Content="&#xE74D;" Style="{StaticResource IconButton}" Margin="6,0,0,0" ToolTip="Delete this preset"
+                              Command="{Binding DataContext.Settings.DeletePresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                              CommandParameter="{Binding}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Border Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="26,16,26,20">
+            <StackPanel>
+              <TextBlock Text="Save the current settings as a preset" FontSize="12" Foreground="{DynamicResource Text2Brush}" Margin="0,0,0,9"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBox Text="{Binding Settings.NewPresetName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="New preset name">
+                  <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding Settings.SavePresetCommand}"/></TextBox.InputBindings>
+                </TextBox>
+                <Button Grid.Column="1" Content="Save" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Padding="0"
+                        Command="{Binding Settings.SavePresetCommand}"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ═══════════════ BEFORE / AFTER ═══════════════ -->
+    <Grid x:Name="CompareOverlay" Visibility="{Binding CompareItem, Converter={StaticResource NullVis}}">
+      <Rectangle Fill="{DynamicResource ScrimBrush}" MouseLeftButtonDown="Scrim_Compare"/>
+      <Border Style="{StaticResource Card}" Width="880" MaxHeight="640" HorizontalAlignment="Center" VerticalAlignment="Center"
+              CornerRadius="20" Effect="{StaticResource PopShadow}" DataContext="{Binding CompareItem}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+          <Grid Margin="28,24,24,6">
+            <StackPanel>
+              <TextBlock Text="Before / After" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="Bold"/>
+              <TextBlock Text="{Binding Name}" FontSize="12.5" Margin="0,3,0,0" Foreground="{DynamicResource Text3Brush}" TextTrimming="CharacterEllipsis" MaxWidth="600" HorizontalAlignment="Left"/>
+            </StackPanel>
+            <Button Content="✕  Close" Style="{StaticResource GhostButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CompareClose_Click"/>
+          </Grid>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,12,28,28">
+
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Segments}" Padding="18,16" CornerRadius="14">
+                  <StackPanel>
+                    <TextBlock Text="ORIGINAL" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Text3Brush}"/>
+                    <TextBlock Text="{Binding BytesText}" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Column="1" Margin="22,0" VerticalAlignment="Center">
+                  <TextBlock FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource SuccessBrush}">
+                    <Run Text="−"/><Run Text="{Binding SavedPercent, Mode=OneWay}"/><Run Text="%"/>
+                  </TextBlock>
+                  <TextBlock Text="SIZE REDUCTION" FontSize="9.5" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource Text3Brush}"/>
+                </StackPanel>
+
+                <Border Grid.Column="2" Padding="18,16" CornerRadius="14" Background="{DynamicResource SuccessSoftBrush}">
+                  <StackPanel>
+                    <TextBlock Text="COMPRESSED" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Text3Brush}"/>
+                    <TextBlock Text="{Binding OutputText}" FontSize="26" FontWeight="Bold" Margin="0,4,0,0" Foreground="{DynamicResource SuccessBrush}"/>
+                  </StackPanel>
+                </Border>
+              </Grid>
+
+              <Grid Margin="0,22,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+                <StackPanel>
+                  <TextBlock Text="ORIGINAL" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Text3Brush}" Margin="2,0,0,8"/>
+                  <ItemsControl ItemsSource="{Binding SourceRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type m:DetailRow}">
+                        <Grid Margin="0,0,0,7">
+                          <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource Text3Brush}"/>
+                          <TextBlock Text="{Binding Value}" FontSize="12.5" HorizontalAlignment="Right" Foreground="{DynamicResource TextBrush}"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="Audio" FontSize="12" Foreground="{DynamicResource Text3Brush}" Margin="0,6,0,4"/>
+                  <ItemsControl ItemsSource="{Binding AudioLines}">
+                    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource Text2Brush}" Margin="0,0,0,3" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="COMPRESSED" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Text3Brush}" Margin="2,0,0,8"/>
+                  <TextBlock Text="Reading compressed file…" FontSize="12" Foreground="{DynamicResource Text3Brush}">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding ResultInfo}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <ItemsControl ItemsSource="{Binding ResultRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type m:DetailRow}">
+                        <Grid Margin="0,0,0,7">
+                          <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource Text3Brush}"/>
+                          <TextBlock Text="{Binding Value}" FontSize="12.5" HorizontalAlignment="Right" Foreground="{DynamicResource TextBrush}"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="Audio" FontSize="12" Foreground="{DynamicResource Text3Brush}" Margin="0,6,0,4"/>
+                  <ItemsControl ItemsSource="{Binding ResultAudioLines}">
+                    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource Text2Brush}" Margin="0,0,0,3" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- ═══════════════ FFMPEG LOG ═══════════════ -->
+    <Grid x:Name="LogOverlay" Visibility="{Binding ShowLog, Converter={StaticResource BoolVis}}">
+      <Rectangle Fill="{DynamicResource ScrimBrush}" MouseLeftButtonDown="Scrim_Log"/>
+      <Border Style="{StaticResource Card}" Width="900" Height="540" HorizontalAlignment="Center" VerticalAlignment="Center"
+              CornerRadius="20" Effect="{StaticResource PopShadow}">
+        <Grid Margin="24">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid Margin="0,0,0,14">
+            <TextBlock Text="FFmpeg Output Log" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Content="Clear" Style="{StaticResource SoftButton}" Margin="0,0,8,0" Click="ClearLog_Click"/>
+              <Button Content="Copy all" Style="{StaticResource SoftButton}" Margin="0,0,8,0" Click="CopyLog_Click"/>
+              <Button Content="✕  Close" Style="{StaticResource GhostButton}" Command="{Binding ToggleLogCommand}"/>
+            </StackPanel>
+          </Grid>
+          <TextBox x:Name="LogBox" Grid.Row="1" Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                   VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                   Background="{DynamicResource CodeBgBrush}" Padding="6" AutomationProperties.Name="FFmpeg output log"
+                   TextChanged="LogBox_TextChanged"/>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

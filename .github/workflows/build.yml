@@ -1,0 +1,72 @@
+name: Build
+
+# Pushes to main and pull requests: build the installer (catches build errors).
+# Pushing a tag like v1.2.3 also attaches the installer to a GitHub Release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # lets tag builds create a release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Version
+        id: ver
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          } else {
+            $v = ([xml](Get-Content Husnexa.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Cache FFmpeg and MediaInfo
+        uses: actions/cache@v4
+        with:
+          path: |
+            Assets/ffmpeg
+            Assets/mediainfo
+          key: tools-${{ hashFiles('scripts/get-tools.ps1') }}
+
+      - name: Get FFmpeg and MediaInfo
+        run: ./scripts/get-tools.ps1
+
+      - name: Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Build exe and installer
+        run: ./scripts/build.ps1 -Installer -Version ${{ steps.ver.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Husnexa-Setup-${{ steps.ver.outputs.version }}
+          path: dist/*Setup*.exe
+          if-no-files-found: error
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A release that was made by hand is left alone
+        run: |
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host 'Release already exists.'; exit 0 }
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist/*Setup*.exe).FullName `
+            --title "Husnexa - Media Compression Suite ${{ steps.ver.outputs.version }}" --generate-notes
