@@ -157,7 +157,8 @@
 
           <Rectangle Height="1" Fill="{DynamicResource LineBrush}" Margin="0,12,0,10"/>
           <Grid>
-            <TextBlock Text="{Binding AppVersion}" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Left"/>
+            <TextBlock Text="Crafted by M.Husnan" FontSize="10.5" Foreground="{DynamicResource Text3Brush}"/>
+            <TextBlock Text="{Binding AppVersion}" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Right"/>
           </Grid>
         </StackPanel>
       </Border>
