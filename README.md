@@ -115,6 +115,10 @@ docs/          Screenshots
 
 ---
 
+## Support
+
+Questions, problems or ideas: email **[support@husnexa.pk](mailto:support@husnexa.pk)** or [open an issue](https://github.com/Husnexa/Husnexa-Media-Compression-Suite/issues).
+
 ## Licence
 
 Husnexa is released under the [MIT License](LICENSE) — © 2026 M.Husnan.
