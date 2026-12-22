@@ -15,6 +15,8 @@
 
 ![Husnexa after compressing a video, a photo and a voice memo, with the output settings on the right](docs/screenshots/compress-light.png)
 
+![Media Compression Suite demo](docs/screenshots/demo.gif)
+
 ---
 
 ## What it does
