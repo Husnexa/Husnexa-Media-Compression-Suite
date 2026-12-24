@@ -15,7 +15,7 @@
 
 ; build.ps1 and CI pass /DAppVersion=...; this is only the fallback for the IDE.
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.0.2"
 #endif
 
 [Setup]
@@ -116,7 +116,7 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.wma\shell\HusnexaC
 Type: filesandordirs; Name: "{app}"
 Type: filesandordirs; Name: "{localappdata}\Husnexa - Media Compression Suite"
 Type: filesandordirs; Name: "{%TEMP}\.net\Husnexa - Media Compression Suite"
-Type: filesandordirs; Name: "{%TEMP}\HusnexaUpdate"
+Type: filesandordirs; Name: "{%TEMP}\Husnexa - Media Compression Suite Update"
 
 [Code]
 function InitializeSetup(): Boolean;

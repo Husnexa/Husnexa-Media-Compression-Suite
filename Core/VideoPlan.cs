@@ -105,8 +105,8 @@ public sealed class VideoPlan
         if (OnGpu)
         {
             a.AddIf(Encoder.Contains("nvenc"), "-hwaccel", "cuda")
-             .AddIf(Encoder.Contains("qsv"),   "-hwaccel", "qsv")
-             .AddIf(Encoder.Contains("amf"),   "-hwaccel", "d3d11va");
+             // Not "qsv": that leaves the frames on the card, where the scale filter cannot read them
+             .AddIf(Encoder.Contains("qsv") || Encoder.Contains("amf"), "-hwaccel", "d3d11va");
         }
 
         a.AddIf(_src.EditListProblem is not null, "-ignore_editlist", "1");
@@ -165,6 +165,8 @@ public sealed class VideoPlan
 
             case RateMode.TargetSize:
                 var kbps = TargetKbps(seconds);
+                // Intel's single pass runs up to 6% over what it is asked for
+                if (Encoder.Contains("qsv")) kbps = Math.Max(MinVideoKbps, (int)(kbps * 0.92));
                 a.Add("-b:v", $"{kbps}k");
                 if (TwoPass)
                 {

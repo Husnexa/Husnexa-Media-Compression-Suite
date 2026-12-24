@@ -10,14 +10,14 @@
     <AssemblyName>Husnexa</AssemblyName>
     <RootNamespace>Husnexa</RootNamespace>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Authors>M.Husnan</Authors>
     <Copyright>Copyright (c) 2026 M.Husnan. MIT License.</Copyright>
     <Description>Husnexa - Media Compression Suite</Description>
     <!-- Shown in Task Manager, file Properties and "Open with" -->
     <Product>Husnexa - Media Compression Suite</Product>
     <AssemblyTitle>Husnexa - Media Compression Suite</AssemblyTitle>
-    <!-- Version shows as plain "1.0.1" (no git commit id appended) -->
+    <!-- Version shows as plain "1.0.2" (no git commit id appended) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

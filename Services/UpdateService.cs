@@ -20,7 +20,10 @@ public static class UpdateService
     private const string Latest = "https://api.github.com/repos/Husnexa/Husnexa-Media-Compression-Suite/releases/latest";
     private const string Downloads = "/Husnexa/Husnexa-Media-Compression-Suite/releases/download/";
 
-    private static readonly string DownloadRoot = Path.Combine(Path.GetTempPath(), "HusnexaUpdate");
+    private static readonly string DownloadRoot = Path.Combine(Path.GetTempPath(), "Husnexa - Media Compression Suite Update");
+
+    /// <summary>Used up to 1.0.1. Husnexa Media Downloader keeps its own updates there, so it is never removed as a whole.</summary>
+    private static readonly string OldDownloadRoot = Path.Combine(Path.GetTempPath(), "HusnexaUpdate");
 
     private static readonly string PrefFile = JsonFile.PathOf("updates.json");
 
@@ -182,6 +185,14 @@ public static class UpdateService
     {
         try { if (Directory.Exists(DownloadRoot)) Directory.Delete(DownloadRoot, recursive: true); }
         catch { /* the installer may still be closing; the next start removes it */ }
+
+        try
+        {
+            if (!Directory.Exists(OldDownloadRoot)) return;
+            foreach (var dir in Directory.GetDirectories(OldDownloadRoot))   // ours are the GUID-named ones
+                if (Guid.TryParseExact(Path.GetFileName(dir), "N", out _)) Directory.Delete(dir, recursive: true);
+        }
+        catch { /* same as above */ }
     }
 
     public static void OpenPage(UpdateInfo update)
