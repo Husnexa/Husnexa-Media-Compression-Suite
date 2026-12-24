@@ -1,9 +1,13 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
+using System.Text.Json;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Husnexa.Core;
 using Husnexa.Models;
+using Husnexa.Services;
 
 namespace Husnexa.ViewModels;
 
@@ -95,6 +99,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         base.OnPropertyChanged(e);
         var name = e.PropertyName ?? "";
 
+        if (_loaded && name is not (nameof(TrimFromText) or nameof(TrimToText) or nameof(TrimError) or nameof(Tab) or nameof(Hardware)))
+        {
+            _saveSoon.Stop();
+            _saveSoon.Start();
+        }
+
         if (OutputAffecting.Contains(name))
         {
             OnPropertyChanged(nameof(CommandPreview));
@@ -112,6 +122,50 @@ public sealed partial class SettingsViewModel : ObservableObject
             if (TrimFromText.Length == 0 && TrimToText.Length == 0) TrimError = "";
             else ValidateTrim();
         }
+    }
+
+    // ── Remembering the panel between starts ─────────────────────────────────
+    private static readonly string OptionsFile = JsonFile.PathOf("options.json");
+    private readonly DispatcherTimer _saveSoon = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _loaded;
+
+    public SettingsViewModel() => _saveSoon.Tick += (_, _) => SaveOptions();
+
+    public void LoadOptions()
+    {
+        if (JsonFile.Load(OptionsFile, text => JsonSerializer.Deserialize<SavedOptions>(text), null) is { } o)
+        {
+            Apply(o.Video);
+            PresetEdited     = o.PresetEdited && ActivePreset.Length > 0;
+            ImageFormatIndex = Math.Clamp(o.ImageFormat, 0, 4);
+            ImageQuality     = Math.Clamp(o.ImageQuality, 1, 100);
+            ImageSizeIndex   = Math.Clamp(o.ImageSize, 0, ImageLongSides.Length - 1);
+            SoundFormatIndex = Math.Clamp(o.SoundFormat, 0, 3);
+            SoundKbps        = Math.Clamp(o.SoundKbps, 32, 320);
+            SoundMono        = o.SoundMono;
+            AddSuffix        = o.AddSuffix;
+            OpenWhenDone     = o.OpenWhenDone;
+            // A folder on a drive that is gone would make every file fail
+            OutputFolder     = Directory.Exists(o.OutputFolder) ? o.OutputFolder : "";
+        }
+        _loaded = true;
+    }
+
+    public void SaveOptions()
+    {
+        _saveSoon.Stop();
+        if (!_loaded) return;
+        try
+        {
+            JsonFile.Save(OptionsFile, new SavedOptions
+            {
+                Video = Snapshot(ActivePreset), PresetEdited = PresetEdited,
+                ImageFormat = ImageFormatIndex, ImageQuality = ImageQuality, ImageSize = ImageSizeIndex,
+                SoundFormat = SoundFormatIndex, SoundKbps = SoundKbps, SoundMono = SoundMono,
+                AddSuffix = AddSuffix, OpenWhenDone = OpenWhenDone, OutputFolder = OutputFolder,
+            });
+        }
+        catch { /* remembering the panel is a convenience */ }
     }
 
     // ── Derived text ─────────────────────────────────────────────────────────
@@ -244,7 +298,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _applying = true;
         try
         {
-            Codec = p.Codec; Rate = p.Rate; Crf = p.Crf; VideoKbps = p.VideoKbps; TargetMb = p.TargetMb;
+            Codec = p.Codec; Rate = p.Rate; Crf = Math.Clamp(p.Crf, 0, 51); VideoKbps = p.VideoKbps; TargetMb = p.TargetMb;
             Frame = p.Frame; SizeIndex = p.SizeIndex; CustomWidth = p.CustomWidth; CustomHeight = p.CustomHeight;
             KeepAspect = p.KeepAspect; AudioIndex = p.AudioIndex; AudioKbps = p.AudioKbps; ExtraFlags = p.ExtraFlags;
             ActivePreset = p.Name;
@@ -260,21 +314,31 @@ public sealed partial class SettingsViewModel : ObservableObject
         var name = NewPresetName.Trim();
         if (name.Length == 0) return;
 
-        var preset = new Preset
-        {
-            Name = name, Codec = Codec, Rate = Rate, Crf = Crf, VideoKbps = VideoKbps, TargetMb = TargetMb,
-            Frame = Frame, SizeIndex = SizeIndex, CustomWidth = CustomWidth, CustomHeight = CustomHeight,
-            KeepAspect = KeepAspect, AudioIndex = AudioIndex, AudioKbps = AudioKbps, ExtraFlags = ExtraFlags,
-        };
-
         var existing = MyPresets.FirstOrDefault(p => p.Name == name);
         if (existing is not null) MyPresets.Remove(existing);
-        MyPresets.Add(preset);
-        _store.SaveMine(MyPresets);
+        MyPresets.Add(Snapshot(name));
+        StorePresets();
 
         ActivePreset = name;
         PresetEdited = false;
         NewPresetName = "";
+    }
+
+    private Preset Snapshot(string name) => new()
+    {
+        Name = name, Codec = Codec, Rate = Rate, Crf = Crf, VideoKbps = VideoKbps, TargetMb = TargetMb,
+        Frame = Frame, SizeIndex = SizeIndex, CustomWidth = CustomWidth, CustomHeight = CustomHeight,
+        KeepAspect = KeepAspect, AudioIndex = AudioIndex, AudioKbps = AudioKbps, ExtraFlags = ExtraFlags,
+    };
+
+    private void StorePresets()
+    {
+        try { _store.SaveMine(MyPresets); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"The presets could not be saved, so this change is lost when Husnexa closes:\n\n{ex.Message}",
+                            "Husnexa", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     /// <summary>Asks before a saved preset is removed. Replaceable so automated checks need no dialog.</summary>
@@ -287,7 +351,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!ConfirmDelete(preset.Name)) return;
         MyPresets.Remove(preset);
-        _store.SaveMine(MyPresets);
+        StorePresets();
         if (ActivePreset == preset.Name) ActivePreset = "";
     }
 }

@@ -16,7 +16,8 @@ public static class OutputNaming
                     ImageTarget.WebP or ImageTarget.WebPLossless => ".webp",
                     ImageTarget.Jpeg => ".jpg",
                     ImageTarget.Png  => ".png",
-                    _ => inputExt is ".jpg" or ".jpeg" or ".png" or ".webp" ? inputExt : ".jpg",
+                    // BMP and TIFF are uncompressed originals: PNG keeps every pixel (and transparency)
+                    _ => inputExt is ".jpg" or ".jpeg" or ".png" or ".webp" ? inputExt : ".png",
                 };
 
             case MediaKind.Audio:
@@ -40,7 +41,10 @@ public static class ImageCommand
 {
     public static ArgList Build(EncodeProfile p, string input, string output)
     {
-        var a   = new ArgList().Add("-i", input);
+        var a = new ArgList();
+        // FFmpeg reads "%d" in a picture's name as "a numbered series"; this makes it an ordinary name
+        if (input.Contains('%')) a.Add("-f", "image2").Add("-pattern_type", "none");
+        a.Add("-i", input);
         var ext = Path.GetExtension(output).ToLowerInvariant();
         var q   = Math.Clamp(p.ImageQuality, 1, 100);
 
@@ -70,7 +74,7 @@ public static class ImageCommand
         }
 
         // Drop camera / GPS metadata, write exactly one frame
-        a.Add("-map_metadata", "-1").Add("-frames:v", 1).Add("-y").Add(output);
+        a.Add("-map_metadata", "-1").Add("-frames:v", 1).Add("-update", 1).Add("-y").Add(output);
         return a;
     }
 }
@@ -109,6 +113,7 @@ public static class SoundCommand
         a.Add("-c:a", lib).Add("-b:a", $"{Math.Clamp(p.SoundKbps, 32, 320)}k");
         a.AddIf(p.SoundFormat == AudioTarget.Mp3, "-compression_level", "0");
         a.AddIf(p.SoundMono, "-ac", "1");
+        a.AddIf(p.SoundFormat == AudioTarget.Opus && !p.SoundMono, "-af", VideoPlan.OpusLayouts);
         return a.Add("-y").Add(output);
     }
 }

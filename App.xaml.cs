@@ -45,6 +45,26 @@ public partial class App : Application
         base.OnStartup(e);
     }
 
+    /// <summary>True while Windows is signing out or shutting down: no questions then, just leave cleanly.</summary>
+    public static bool WindowsIsClosing { get; private set; }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        WindowsIsClosing = true;
+        base.OnSessionEnding(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _vm?.Leave();
+        base.OnExit(e);
+    }
+
+    private static ViewModels.MainViewModel? _vm;
+
+    /// <summary>The window hands over its state here, because it is already gone when the app exits.</summary>
+    public static void Track(ViewModels.MainViewModel vm) => _vm = vm;
+
     private void Receive(string[] paths)
     {
         if (MainWindow is { } w)

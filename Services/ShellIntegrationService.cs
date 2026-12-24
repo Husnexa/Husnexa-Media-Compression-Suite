@@ -34,9 +34,18 @@ public static class ShellIntegrationService
             using var verb = Registry.CurrentUser.CreateSubKey(KeyFor(ext));
             verb.SetValue("", MenuText);
             verb.SetValue("Icon", $"\"{exe}\",0");
+            verb.SetValue("MultiSelectModel", "Player");   // without it Explorer hides the entry above 15 files
             using var cmd = verb.CreateSubKey("command");
             cmd.SetValue("", $"\"{exe}\" \"%1\"");
         }
+    }
+
+    /// <summary>Entries written by an older version get today's settings.</summary>
+    public static void Refresh()
+    {
+        if (!IsRegistered()) return;
+        using var key = Registry.CurrentUser.OpenSubKey(KeyFor(".mp4"));
+        if (key?.GetValue("MultiSelectModel") is null) Register();
     }
 
     public static void Unregister()

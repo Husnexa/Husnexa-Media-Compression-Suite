@@ -16,7 +16,7 @@
 
   <SolidColorBrush x:Key="TextBrush"        Color="#EEF1F8"/>
   <SolidColorBrush x:Key="Text2Brush"       Color="#A7AEC6"/>
-  <SolidColorBrush x:Key="Text3Brush"       Color="#6F7894"/>
+  <SolidColorBrush x:Key="Text3Brush"       Color="#8A93AE"/>
 
   <SolidColorBrush x:Key="AccentBrush"      Color="#8B7BFF"/>
   <SolidColorBrush x:Key="AccentTextBrush"  Color="#B9B1FF"/>

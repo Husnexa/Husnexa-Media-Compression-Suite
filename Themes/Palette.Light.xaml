@@ -16,7 +16,7 @@
 
   <SolidColorBrush x:Key="TextBrush"        Color="#141A2C"/>
   <SolidColorBrush x:Key="Text2Brush"       Color="#4A536F"/>
-  <SolidColorBrush x:Key="Text3Brush"       Color="#7B85A2"/>
+  <SolidColorBrush x:Key="Text3Brush"       Color="#5C6682"/>
 
   <SolidColorBrush x:Key="AccentBrush"      Color="#5B4BEA"/>
   <SolidColorBrush x:Key="AccentTextBrush"  Color="#4637CF"/>
@@ -31,11 +31,11 @@
     <GradientStop Color="#120891B2" Offset="1"/>
   </LinearGradientBrush>
 
-  <SolidColorBrush x:Key="SuccessBrush"     Color="#059669"/>
+  <SolidColorBrush x:Key="SuccessBrush"     Color="#036B4D"/>
   <SolidColorBrush x:Key="SuccessSoftBrush" Color="#1F059669"/>
-  <SolidColorBrush x:Key="WarnBrush"        Color="#C2680A"/>
+  <SolidColorBrush x:Key="WarnBrush"        Color="#96500A"/>
   <SolidColorBrush x:Key="WarnSoftBrush"    Color="#26D97706"/>
-  <SolidColorBrush x:Key="DangerBrush"      Color="#DC2626"/>
+  <SolidColorBrush x:Key="DangerBrush"      Color="#C01F1F"/>
   <SolidColorBrush x:Key="DangerSoftBrush"  Color="#1FDC2626"/>
   <SolidColorBrush x:Key="InfoBrush"        Color="#0891B2"/>
   <SolidColorBrush x:Key="InfoSoftBrush"    Color="#1F0891B2"/>

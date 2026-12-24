@@ -36,6 +36,7 @@ public static class Prober
         int w = 0, h = 0;
         string codec = "", pix = "", trc = "", prim = "", space = "", bitrate = "";
         var audio = new List<string>();
+        var audioKbps = new List<int>();
         var subs  = new List<string>();
         var haveVideo = false;
 
@@ -71,6 +72,7 @@ public static class Prober
                         break;
                     case "audio":
                         audio.Add(name);
+                        audioKbps.Add((int)Math.Ceiling(TrackBits(s) / 1000));
                         if (audioSeconds <= 0) audioSeconds = Num(s, "duration");
                         break;
                     case "subtitle":
@@ -84,7 +86,7 @@ public static class Prober
         {
             Seconds = seconds, Width = w, Height = h, Fps = fps,
             PixFmt = pix, Transfer = trc, Primaries = prim, Space = space,
-            AudioCodecs = audio, SubtitleCodecs = subs,
+            AudioCodecs = audio, AudioKbps = audioKbps, SubtitleCodecs = subs,
             EditListProblem = HiddenFootage(path, videoSeconds, frames, fps, audioSeconds > 0 ? audioSeconds : seconds),
         };
 
@@ -116,6 +118,17 @@ public static class Prober
 
         return string.Create(CultureInfo.InvariantCulture,
             $"the edit list says {videoSeconds:0}s but the track holds {frames:0} frames ({span:0}s at {fps:0.##} fps)");
+    }
+
+    /// <summary>Bits per second of one track. Matroska keeps it in a "BPS" tag instead of the usual field.</summary>
+    private static double TrackBits(JsonElement s)
+    {
+        var bits = Num(s, "bit_rate");
+        if (bits > 0 || !s.TryGetProperty("tags", out var tags) || tags.ValueKind != JsonValueKind.Object) return bits;
+        foreach (var t in tags.EnumerateObject())
+            if (t.Name.Equals("BPS", StringComparison.OrdinalIgnoreCase) || t.Name.StartsWith("BPS-", StringComparison.OrdinalIgnoreCase))
+                return Num(tags, t.Name);
+        return 0;
     }
 
     private static bool IsCoverArt(JsonElement s) =>

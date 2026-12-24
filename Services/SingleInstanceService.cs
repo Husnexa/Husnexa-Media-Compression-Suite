@@ -20,8 +20,22 @@ public static class SingleInstanceService
         return created;
     }
 
-    /// <summary>Sends file paths to the running instance. False if it can't be reached.</summary>
+    /// <summary>
+    /// Hands the files to the running instance, which may still be starting. If that instance ends
+    /// in the meantime, this one takes its place. False means: open a window here.
+    /// </summary>
     public static bool SendToPrimary(string[] paths)
+    {
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            if (TrySend(paths)) return true;
+            try { if (_mutex?.WaitOne(0) == true) return false; }
+            catch (AbandonedMutexException) { return false; }   // the first one is gone; the mutex is ours now
+        }
+        return false;
+    }
+
+    private static bool TrySend(string[] paths)
     {
         try
         {

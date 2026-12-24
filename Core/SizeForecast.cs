@@ -4,7 +4,7 @@ namespace Husnexa.Core;
 
 /// <summary>The few facts about a queued file that a size forecast needs.</summary>
 public readonly record struct ForecastInput(
-    MediaKind Kind, string FileName, long Bytes, double Seconds, int Width, int Height, double Fps);
+    MediaKind Kind, string FileName, long Bytes, double Seconds, int Width, int Height, double Fps, SourceFacts Facts);
 
 /// <summary>
 /// A rough "after compressing" size. Quality-based settings have no exact answer
@@ -69,7 +69,7 @@ public static class SizeForecast
             ? (flat ? 0.7 : 1.6)
             : out_ switch
             {
-                ".png"  => src == ".png" ? 0.85 : 2.0,
+                ".png"  => src == ".png" ? 0.85 : flat ? 0.6 : 2.0,
                 ".webp" => (flat ? 0.12 : 0.45) * (0.4 + q),
                 _       => (flat ? 0.18 : 0.6)  * (0.4 + q),
             };
@@ -89,12 +89,14 @@ public static class SizeForecast
         if (kept <= 0) return 0;
         if (p.Rate == RateMode.TargetSize) return (long)p.TargetMb * 1_048_576;
 
-        var plan = VideoPlan.Decide(p, SourceFacts.Unknown);
+        var plan = VideoPlan.Decide(p, f.Facts);
         var audioKbps = p.Audio switch
         {
             AudioChoice.Strip => 0,
-            AudioChoice.Keep  => 192,
-            _                 => p.AudioKbps,
+            AudioChoice.Keep  => f.Facts.AudioCodecs.Count == 0 ? 0
+                                 : f.Facts.AudioKbps.All(k => k > 0) ? f.Facts.AudioKbps.Sum()
+                                 : 192 * f.Facts.AudioCodecs.Count,
+            _                 => p.AudioKbps * f.Facts.AudioCodecs.Count,
         };
 
         double videoKbps;

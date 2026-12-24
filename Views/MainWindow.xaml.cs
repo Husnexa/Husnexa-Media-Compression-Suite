@@ -15,6 +15,27 @@ public partial class MainWindow : Window
         InitializeComponent();
         PreviewKeyDown += OnPreviewKeyDown;
         Vm.PropertyChanged += OnViewModelChanged;
+        App.Track(Vm);
+        // In a narrow window the settings give some of their width to the queue
+        SizeChanged += (_, e) => SettingsPane.Width = e.NewSize.Width < 1180 ? 322 : 368;
+    }
+
+    // ── Closing while files are being compressed ─────────────────────────────
+    private bool _leaving;
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || !Vm.IsRunning || App.WindowsIsClosing) return;
+
+        e.Cancel = true;              // stay open until FFmpeg has stopped and its unfinished file is gone
+        if (_leaving || !MainViewModel.ConfirmQuit()) return;
+        _leaving = true;
+        Dispatcher.InvokeAsync(async () =>
+        {
+            await Vm.StopAsync();
+            Close();
+        });
     }
 
     // ── Dropping files from Explorer anywhere on the window ──────────────────
@@ -60,9 +81,21 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    // Move keyboard focus into an overlay when it opens so Tab stays inside it.
+    /// <summary>What had the keyboard before an overlay opened; it gets it back afterwards.</summary>
+    private IInputElement? _opener;
+
+    // An open overlay gets the keyboard and keeps it: everything behind it is switched off meanwhile.
     private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MainViewModel.ShowPresets) or nameof(MainViewModel.ShowLog) or nameof(MainViewModel.CompareItem))
+        {
+            var open = Vm.ShowPresets || Vm.ShowLog || Vm.CompareItem is not null;
+            if (open && Shell.IsEnabled) _opener = Keyboard.FocusedElement;
+            Shell.IsEnabled = !open;
+            if (!open && _opener is { } back)
+                Dispatcher.BeginInvoke(() => back.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
         switch (e.PropertyName)
         {
             case nameof(MainViewModel.ShowPresets) when Vm.ShowPresets:

@@ -21,37 +21,57 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string _overallStatus = "Ready — add files to begin.";
     [ObservableProperty] private double _overallProgress;
 
-    private bool CanCompress => EngineReady && !IsRunning && Files.Any(f => f.State == ItemState.Waiting);
+    private bool CanCompress => EngineReady && !IsRunning && !_installing && Files.Any(f => f.State == ItemState.Waiting);
 
     partial void OnIsRunningChanged(bool value) => CompressAllCommand.NotifyCanExecuteChanged();
 
     // ── Adding and managing files ────────────────────────────────────────────
-    [RelayCommand]
-    private void AddFiles(IEnumerable<string> paths)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task AddFiles(IEnumerable<string> paths)
     {
+        var asked = paths.ToArray();
+        if (!IsRunning && asked.Any(Directory.Exists)) OverallStatus = "Looking through the folder…";
+        var found = await Task.Run(() => FindMedia(asked));   // a big folder must not freeze the window
+
+        var known = new HashSet<string>(Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
         MediaKind? firstKind = null;
-
-        foreach (var raw in paths)
+        foreach (var item in found)
         {
-            // A dropped folder brings every supported file inside it.
-            var candidates = Directory.Exists(raw)
-                ? Directory.EnumerateFiles(raw, "*", SearchOption.AllDirectories)
-                : [raw];
-
-            foreach (var path in candidates)
-            {
-                if (!File.Exists(path) || MediaCatalog.Classify(path) is not { } kind) continue;
-                if (Files.Any(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase))) continue;
-
-                var item = new MediaItem(path, kind);
-                Files.Add(item);
-                firstKind ??= kind;
-                _ = InspectAsync(item);
-            }
+            if (!known.Add(item.Path)) continue;
+            Files.Add(item);
+            firstKind ??= item.Kind;
+            _ = InspectAsync(item);
         }
 
         if (firstKind is { } k) Settings.Tab = k;
+        else ShowIdleStatus();
         CompressAllCommand.NotifyCanExecuteChanged();
+    }
+
+    // Folders Windows will not let us read are skipped; everything else inside is still found.
+    private static readonly EnumerationOptions WholeTree = new()
+    {
+        RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0, MaxRecursionDepth = 40,
+    };
+
+    /// <summary>The supported files among <paramref name="paths"/>; a folder brings every one inside it.</summary>
+    private List<MediaItem> FindMedia(IEnumerable<string> paths)
+    {
+        var items = new List<MediaItem>();
+        foreach (var raw in paths)
+        {
+            try
+            {
+                foreach (var path in Directory.Exists(raw) ? Directory.EnumerateFiles(raw, "*", WholeTree) : [raw])
+                {
+                    if (MediaCatalog.Classify(path) is not { } kind || !File.Exists(path)) continue;
+                    try { items.Add(new MediaItem(path, kind)); }
+                    catch (IOException) { /* it disappeared while we were looking */ }
+                }
+            }
+            catch (Exception ex) { Log($"[warn] {raw}: {ex.Message}"); }   // e.g. a drive that was unplugged
+        }
+        return items;
     }
 
     [RelayCommand]
@@ -113,41 +133,49 @@ public sealed partial class MainViewModel
     private void RefreshEstimates()
     {
         var profile = Settings.Profile;
-        foreach (var f in Files)
+        foreach (var f in Files) f.Estimate = EstimateFor(f, profile);
+    }
+
+    private static string EstimateFor(MediaItem f, EncodeProfile profile)
+    {
+        if (f.State != ItemState.Waiting) return "";
+
+        var (low, high) = SizeForecast.Range(profile, f.ForecastInput);
+        if (high <= 0) return "";
+
+        if (!profile.Trims(f.Kind) && f.Bytes > 0)
         {
-            if (f.State != ItemState.Waiting) { f.Estimate = ""; continue; }
-
-            var (low, high) = SizeForecast.Range(profile, f.ForecastInput);
-            if (high <= 0) { f.Estimate = ""; continue; }
-
-            if (!profile.IsTrimmed && f.Bytes > 0)
-            {
-                // Output that would not be smaller is thrown away after encoding
-                if (low >= f.Bytes) { f.Estimate = "already small — the original will be kept"; continue; }
-                high = Math.Min(high, f.Bytes);
-            }
-
-            f.Estimate = high <= low * 1.15
-                ? "≈ " + ByteText.Format((low + high) / 2)
-                : ByteText.Format(low) + " – " + ByteText.Format(high);
+            // Output that would not be smaller is thrown away after encoding
+            if (low >= f.Bytes) return "already small — the original will be kept";
+            high = Math.Min(high, f.Bytes);
         }
+
+        return high <= low * 1.15
+            ? "≈ " + ByteText.Format((low + high) / 2)
+            : ByteText.Format(low) + " – " + ByteText.Format(high);
     }
 
     // ── Reading a newly added file ───────────────────────────────────────────
+    // Three at a time: a folder of 500 clips must not start 500 tools at once
+    private readonly SemaphoreSlim _inspectors = new(3);
+
     private async Task InspectAsync(MediaItem item)
     {
+        await _inspectors.WaitAsync();
         try
         {
+            if (!Files.Contains(item)) return;   // removed while it waited its turn
+
             var probe = await Prober.ReadAsync(item.Path);
             if (probe is not null)
             {
                 item.Apply(probe);
-                RefreshEstimates();
+                item.Estimate = EstimateFor(item, Settings.Profile);
             }
 
             if (item.Kind == MediaKind.Image)
             {
-                item.Thumbnail = LoadBitmap(item.Path);
+                item.Thumbnail = await Task.Run(() => LoadBitmap(item.Path));
             }
             else if (item.Kind == MediaKind.Video)
             {
@@ -163,6 +191,7 @@ public sealed partial class MainViewModel
                 item.Info = await InfoReader.ReadAsync(item.Path);
         }
         catch { /* a file that cannot be read still works; it just shows fewer details */ }
+        finally { _inspectors.Release(); }
     }
 
     private static BitmapSource? LoadBitmap(string path)
@@ -173,7 +202,7 @@ public sealed partial class MainViewModel
             bmp.BeginInit();
             bmp.UriSource        = new Uri(path);
             bmp.CacheOption      = BitmapCacheOption.OnLoad;
-            bmp.DecodePixelWidth = 360;
+            bmp.DecodePixelWidth = 248;
             bmp.EndInit();
             bmp.Freeze();
             return bmp;
@@ -182,8 +211,16 @@ public sealed partial class MainViewModel
     }
 
     // ── Compress everything that is waiting ──────────────────────────────────
+    /// <summary>The batch that is running now (a finished task when none is).</summary>
+    private Task _batch = Task.CompletedTask;
+
+    /// <summary>The file FFmpeg is writing right now.</summary>
+    private string? _unfinished;
+
     [RelayCommand(CanExecute = nameof(CanCompress))]
-    private async Task CompressAll()
+    private Task CompressAll() => _batch = RunBatchAsync();
+
+    private async Task RunBatchAsync()
     {
         if (!Settings.ValidateTrim())
         {
@@ -193,14 +230,23 @@ public sealed partial class MainViewModel
         }
 
         var profile = Settings.Profile;   // one snapshot for the whole batch
+        var stop    = _stop = new CancellationTokenSource();
         var folder  = Settings.OutputFolder;
         var suffix  = Settings.AddSuffix;
 
-        _stop = new CancellationTokenSource();
         IsRunning = true;
         OverallProgress = 0;
 
         var batch = Files.Where(f => f.State == ItemState.Waiting).ToList();
+
+        // Pressed right after start-up: wait for the graphics-card test instead of falling back to the CPU
+        if (!_hardwareScan.IsCompleted)
+        {
+            OverallStatus = "Checking the graphics card…";
+            try { await _hardwareScan.WaitAsync(stop.Token); } catch (OperationCanceledException) { }
+        }
+        profile = profile with { Hardware = Settings.Hardware };
+
         int done = 0, shrunk = 0, kept = 0, failed = 0;
         long savedBytes = 0;
         var cancelled = false;
@@ -208,10 +254,16 @@ public sealed partial class MainViewModel
 
         foreach (var item in batch)
         {
-            if (_stop.IsCancellationRequested) { cancelled = true; break; }
+            if (stop.IsCancellationRequested) { cancelled = true; break; }
 
-            await EncodeAsync(item, profile, folder, suffix, _stop.Token);
             done++;
+            if (!Files.Contains(item))   // the user removed it while it was waiting
+            {
+                OverallProgress = (double)done / batch.Count * 100.0;
+                continue;
+            }
+
+            await EncodeAsync(item, profile, folder, suffix, stop.Token);
 
             switch (item.State)
             {
@@ -235,11 +287,11 @@ public sealed partial class MainViewModel
         var parts = new List<string>();
         if (shrunk > 0) parts.Add($"{shrunk} file{(shrunk == 1 ? "" : "s")} compressed");
         if (kept   > 0) parts.Add($"{kept} already small (original kept)");
-        if (failed > 0) parts.Add($"{failed} failed");
+        if (failed > 0) parts.Insert(0, $"{failed} failed");   // first, so a narrow window never cuts it off
         var summary = parts.Count > 0 ? string.Join(", ", parts) : "nothing compressed";
 
         OverallStatus = cancelled ? $"Cancelled — {summary}."
-                      : failed > 0 ? $"Finished with errors — {summary}. Check the log."
+                      : failed > 0 ? $"Finished with errors — {summary}. The reason is on each file."
                       : $"Completed — {summary}.";
         if (!cancelled) OverallProgress = 100;
         CompressAllCommand.NotifyCanExecuteChanged();
@@ -288,6 +340,18 @@ public sealed partial class MainViewModel
                 return;
             }
 
+            if (plan is not null)
+            {
+                // (A file without even a picture size is damaged; FFmpeg explains that better below.)
+                if (profile.Rate == RateMode.TargetSize && kept <= 0 && facts.Width > 0)
+                {
+                    Finish(item, ItemState.Failed, "Error",
+                           "This file does not say how long it is, so a fixed file size cannot be worked out. Use CRF or Bitrate for it.");
+                    return;
+                }
+                foreach (var note in plan.LengthNotes(kept)) Log($"[info] {item.Name}: {note}");
+            }
+
             var ext = OutputNaming.Extension(profile, item.Kind, Path.GetExtension(item.Name), plan);
             var dir = string.IsNullOrWhiteSpace(folder) ? Path.GetDirectoryName(item.Path)! : folder;
             Directory.CreateDirectory(dir);
@@ -295,7 +359,7 @@ public sealed partial class MainViewModel
             var stem = Path.GetFileNameWithoutExtension(item.Name) + (suffix ? "_compressed" : "");
             outPath = Path.Combine(dir, stem + ext);
             for (var n = 1; File.Exists(outPath); n++) outPath = Path.Combine(dir, $"{stem}_{n}{ext}");
-            item.OutputPath = outPath;
+            item.OutputPath = _unfinished = outPath;
 
             // Live numbers from FFmpeg
             double pass = 0, passes = 1;
@@ -313,18 +377,18 @@ public sealed partial class MainViewModel
                 item.IsLive    = true;
             });
 
-            bool ok;
+            string? failure;   // null = it worked
             try
             {
                 switch (item.Kind)
                 {
                     case MediaKind.Image:
                         item.StateText = "Compressing…";
-                        ok = await Runner.RunAsync(ImageCommand.Build(profile, item.Path, outPath).Items, 0, progress, Log, ct);
+                        failure = await Runner.RunAsync(ImageCommand.Build(profile, item.Path, outPath).Items, 0, progress, Log, ct);
                         break;
 
                     case MediaKind.Audio:
-                        ok = await Runner.RunAsync(SoundCommand.Build(profile, item.Path, outPath).Items, kept, progress, Log, ct);
+                        failure = await Runner.RunAsync(SoundCommand.Build(profile, item.Path, outPath).Items, kept, progress, Log, ct);
                         break;
 
                     default:
@@ -333,17 +397,17 @@ public sealed partial class MainViewModel
                             passLog = Path.Combine(Path.GetTempPath(), $"hx_pass_{Guid.NewGuid():N}");
                             passes = 2; label = "Pass 1/2"; pass = 0;
                             var first = plan.Command(item.Path, outPath, VideoPass.First, kept, passLog);
-                            ok = await Runner.RunAsync(first.Items, kept, progress, Log, ct);
-                            if (!ok || ct.IsCancellationRequested) break;
+                            failure = await Runner.RunAsync(first.Items, kept, progress, Log, ct);
+                            if (failure is not null) break;
 
                             label = "Pass 2/2"; pass = 1;
                             var second = plan.Command(item.Path, outPath, VideoPass.Second, kept, passLog);
-                            ok = await Runner.RunAsync(second.Items, kept, progress, Log, ct);
+                            failure = await Runner.RunAsync(second.Items, kept, progress, Log, ct);
                         }
                         else
                         {
                             var one = plan.Command(item.Path, outPath, VideoPass.Single, kept);
-                            ok = await Runner.RunAsync(one.Items, kept, progress, Log, ct);
+                            failure = await Runner.RunAsync(one.Items, kept, progress, Log, ct);
                         }
                         break;
                 }
@@ -354,25 +418,19 @@ public sealed partial class MainViewModel
                 DeletePassFiles(passLog);
             }
 
-            if (ct.IsCancellationRequested)
+            if (failure is not null)
             {
-                DeleteQuietly(outPath);
-                Finish(item, ItemState.Cancelled, "Cancelled", "");
-                return;
-            }
-            if (!ok)
-            {
-                DeleteQuietly(outPath);
-                Finish(item, ItemState.Failed, "Error", CouldNotCompress);
+                await DeleteAsync(outPath);
+                Finish(item, ItemState.Failed, "Error", failure.Length > 0 ? failure + " The FFmpeg log has the details." : CouldNotCompress);
                 return;
             }
 
             var produced = new FileInfo(outPath).Length;
 
             // A result that is not smaller is useless — keep the original (a trim is a different file, so exempt)
-            if (!profile.IsTrimmed && produced >= item.Bytes)
+            if (!profile.Trims(item.Kind) && produced >= item.Bytes)
             {
-                DeleteQuietly(outPath);
+                await DeleteAsync(outPath);
                 item.OutputPath = "";
                 item.Progress   = 100;
                 item.State      = ItemState.Done;
@@ -394,6 +452,8 @@ public sealed partial class MainViewModel
             item.Elapsed   = DateTime.Now - started;
             item.Estimate  = "";
             item.ClearLive();
+            if (plan is not null && profile.Rate == RateMode.TargetSize && produced > profile.TargetMb * 1_048_576L)
+                item.Error = $"Bigger than the {profile.TargetMb} MB you asked for: too little for this length. Try a smaller resolution or trim it.";
             RecordHistory(item);
 
             if (ToolBox.MediaInfoPresent)
@@ -405,16 +465,17 @@ public sealed partial class MainViewModel
         catch (OperationCanceledException)
         {
             reporting = false;
-            DeleteQuietly(outPath);
+            await DeleteAsync(outPath);
             Finish(item, ItemState.Cancelled, "Cancelled", "");
         }
         catch (Exception ex)
         {
             reporting = false;
-            DeleteQuietly(outPath);
+            await DeleteAsync(outPath);
             Finish(item, ItemState.Failed, "Error", ex.Message);
             Log("[error] " + ex.Message);
         }
+        finally { _unfinished = null; }
     }
 
     private static void Finish(MediaItem item, ItemState state, string text, string error)
@@ -425,9 +486,25 @@ public sealed partial class MainViewModel
         item.ClearLive();
     }
 
-    private static void DeleteQuietly(string? path)
+    /// <summary>Deletes a file that is not wanted. A virus scanner may hold a new file for a moment, so it tries again.</summary>
+    private static async Task DeleteAsync(string? path)
     {
-        try { if (path is not null && File.Exists(path)) File.Delete(path); } catch { }
+        for (var i = 0; i < 10 && !DeleteQuietly(path); i++) await Task.Delay(200);
+    }
+
+    private static bool DeleteQuietly(string? path, int tries = 1)
+    {
+        for (var i = 0; i < tries; i++)
+        {
+            if (i > 0) Thread.Sleep(100);
+            try
+            {
+                if (path is not null && File.Exists(path)) File.Delete(path);
+                return true;
+            }
+            catch { /* still in use */ }
+        }
+        return false;
     }
 
     private static void DeletePassFiles(string? prefix)

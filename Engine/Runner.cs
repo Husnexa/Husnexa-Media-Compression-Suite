@@ -13,7 +13,8 @@ public readonly record struct RunProgress(double Percent, string Speed, string B
 /// </summary>
 public static class Runner
 {
-    public static async Task<bool> RunAsync(
+    /// <returns>Null when FFmpeg succeeded, otherwise its own words about what went wrong ("" if it gave none).</returns>
+    public static async Task<string?> RunAsync(
         IReadOnlyList<string> args,
         double totalSeconds,
         IProgress<RunProgress>? progress,
@@ -34,7 +35,17 @@ public static class Runner
         foreach (var a in args) psi.ArgumentList.Add(a);
 
         using var proc = new Process { StartInfo = psi };
-        proc.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 }) log?.Invoke(e.Data); };
+        var lastLines = new Queue<string>();
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is not { Length: > 0 } line) return;
+            lock (lastLines)
+            {
+                lastLines.Enqueue(line);
+                if (lastLines.Count > 40) lastLines.Dequeue();
+            }
+            log?.Invoke(line);
+        };
 
         double doneSeconds = 0;
         string speedText = "", bitrateText = "";
@@ -78,16 +89,19 @@ public static class Runner
         }
 
         proc.Start();
+        ChildProcesses.Adopt(proc);
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
 
         try { await proc.WaitForExitAsync(ct); }
         catch (OperationCanceledException)
         {
-            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
-            return false;
+            // Only once it has really ended can its half-written file be deleted
+            await ChildProcesses.EndAsync(proc);
+            throw;
         }
-        return proc.ExitCode == 0;
+        if (proc.ExitCode == 0) return null;
+        lock (lastLines) return FailureText.From(lastLines);
     }
 
     private static string ParseBitrate(string v)
@@ -108,7 +122,7 @@ public static class Runner
         var at = seconds is > 0 and < 6 ? seconds / 2 : 3;
         await ToolBox.CaptureAsync(ToolBox.Ffmpeg,
             ["-v", "error", "-ss", ArgList.Seconds(at), "-i", path, "-frames:v", "1",
-             "-vf", "scale=360:-2", "-q:v", "4", "-y", target], ct);
+             "-vf", "scale=248:-2", "-q:v", "4", "-y", target], ct);
         return File.Exists(target) ? target : null;
     }
 }

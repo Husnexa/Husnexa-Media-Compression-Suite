@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.Json;
 
 namespace Husnexa.Services;
@@ -38,29 +37,16 @@ public class HistoryService
 {
     private const int MaxEntries = 500;
 
-    private static readonly string FilePath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                     "Husnexa", "history.json");
+    private static readonly string FilePath = JsonFile.PathOf("history.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-    public List<HistoryEntry> Load()
-    {
-        try
-        {
-            if (!File.Exists(FilePath)) return new();
-            return JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(FilePath)) ?? new();
-        }
-        catch { return new(); }   // a damaged file just starts a fresh history
-    }
+    public List<HistoryEntry> Load() =>
+        JsonFile.Load(FilePath, text => JsonSerializer.Deserialize<List<HistoryEntry>>(text), new List<HistoryEntry>());
 
     public void Save(IEnumerable<HistoryEntry> entries)
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(entries.Take(MaxEntries).ToList(), Json));
-        }
+        try { JsonFile.Save(FilePath, entries.Take(MaxEntries).ToList(), Json); }
         catch { /* history is a convenience — never block compression on it */ }
     }
 }

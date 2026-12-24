@@ -10,15 +10,19 @@ code is not part of Husnexa's own source.
 The Husnexa installer and `Husnexa.exe` contain unmodified `ffmpeg.exe` and
 `ffprobe.exe` from FFmpeg (https://ffmpeg.org), run as separate programs.
 
-- Build: `ffmpeg-master-latest-win64-gpl` from BtbN/FFmpeg-Builds
-  (https://github.com/BtbN/FFmpeg-Builds) — version N-129461-ga2c031c450-20261202
+- Build: the "win64-gpl" build from BtbN/FFmpeg-Builds
+  (https://github.com/BtbN/FFmpeg-Builds) — version {FFMPEG_VERSION}
 - License: GNU General Public License v3 (this build includes GPL components)
-  — https://www.gnu.org/licenses/gpl-3.0.html
-- Source code: FFmpeg commit `a2c031c450`, https://github.com/FFmpeg/FFmpeg ;
+  — full text in `LICENSE.GPLv3.txt`, installed next to this file
+- Source code: FFmpeg commit `{FFMPEG_COMMIT}`, https://github.com/FFmpeg/FFmpeg ;
   the build scripts and library versions are in the BtbN/FFmpeg-Builds repository.
 
 The FFmpeg binaries are not stored in this repository; `scripts/get-tools.ps1`
-downloads them at build time.
+downloads them at build time, and `scripts/build.ps1` writes the exact version and commit
+into the copy of this file that is installed with the app.
+
+Husnexa's own source code is under the MIT License. The FFmpeg programs inside the installer
+stay under the GPL, so whoever passes the installer on has to follow the GPL for them.
 
 ---
 

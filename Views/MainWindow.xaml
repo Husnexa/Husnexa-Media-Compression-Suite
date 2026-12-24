@@ -27,7 +27,7 @@
   <Grid>
 
     <!-- ═══════════════ SHELL ═══════════════ -->
-    <Grid>
+    <Grid x:Name="Shell">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="228"/>
         <ColumnDefinition Width="*"/>
@@ -39,7 +39,7 @@
       <v:CompressView Grid.Column="1" Visibility="{Binding CurrentPage, Converter={StaticResource EqVis}, ConverterParameter=Compress}"/>
       <v:HistoryView  Grid.Column="1" Grid.ColumnSpan="2" Visibility="{Binding CurrentPage, Converter={StaticResource EqVis}, ConverterParameter=History}"/>
 
-      <v:SettingsView Grid.Column="2" Width="368" Visibility="{Binding CurrentPage, Converter={StaticResource EqVis}, ConverterParameter=Compress}"/>
+      <v:SettingsView x:Name="SettingsPane" Grid.Column="2" Width="368" Visibility="{Binding CurrentPage, Converter={StaticResource EqVis}, ConverterParameter=Compress}"/>
     </Grid>
 
     <!-- ═══════════════ FIRST-RUN UNPACK ═══════════════ -->
@@ -57,7 +57,7 @@
     </Grid>
 
     <!-- ═══════════════ PRESETS DRAWER ═══════════════ -->
-    <Grid x:Name="PresetsOverlay" Visibility="{Binding ShowPresets, Converter={StaticResource BoolVis}}">
+    <Grid x:Name="PresetsOverlay" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" Visibility="{Binding ShowPresets, Converter={StaticResource BoolVis}}">
       <Rectangle Fill="{DynamicResource ScrimBrush}" MouseLeftButtonDown="Scrim_Presets"/>
       <Border HorizontalAlignment="Right" Width="400" Background="{DynamicResource SidebarBrush}"
               BorderBrush="{DynamicResource LineStrongBrush}" BorderThickness="1,0,0,0" Effect="{StaticResource PopShadow}">
@@ -108,7 +108,7 @@
                           </StackPanel>
                         </Border>
                       </Button>
-                      <Button Grid.Column="1" Content="&#xE74D;" Style="{StaticResource IconButton}" Margin="6,0,0,0" ToolTip="Delete this preset"
+                      <Button Grid.Column="1" Content="&#xE74D;" Style="{StaticResource IconButton}" Margin="6,0,0,0" ToolTip="Delete this preset" AutomationProperties.Name="{Binding Name, StringFormat='Delete preset {0}'}"
                               Command="{Binding DataContext.Settings.DeletePresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                               CommandParameter="{Binding}"/>
                     </Grid>
@@ -136,7 +136,7 @@
     </Grid>
 
     <!-- ═══════════════ BEFORE / AFTER ═══════════════ -->
-    <Grid x:Name="CompareOverlay" Visibility="{Binding CompareItem, Converter={StaticResource NullVis}}">
+    <Grid x:Name="CompareOverlay" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" Visibility="{Binding CompareItem, Converter={StaticResource NullVis}}">
       <Rectangle Fill="{DynamicResource ScrimBrush}" MouseLeftButtonDown="Scrim_Compare"/>
       <Border Style="{StaticResource Card}" Width="880" MaxHeight="640" HorizontalAlignment="Center" VerticalAlignment="Center"
               CornerRadius="20" Effect="{StaticResource PopShadow}" DataContext="{Binding CompareItem}">
@@ -235,7 +235,7 @@
     </Grid>
 
     <!-- ═══════════════ FFMPEG LOG ═══════════════ -->
-    <Grid x:Name="LogOverlay" Visibility="{Binding ShowLog, Converter={StaticResource BoolVis}}">
+    <Grid x:Name="LogOverlay" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle" Visibility="{Binding ShowLog, Converter={StaticResource BoolVis}}">
       <Rectangle Fill="{DynamicResource ScrimBrush}" MouseLeftButtonDown="Scrim_Log"/>
       <Border Style="{StaticResource Card}" Width="900" Height="540" HorizontalAlignment="Center" VerticalAlignment="Center"
               CornerRadius="20" Effect="{StaticResource PopShadow}">

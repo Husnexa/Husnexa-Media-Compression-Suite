@@ -69,6 +69,8 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         Settings.Changed += RefreshEstimates;
+        Settings.LoadOptions();
+        _logTimer.Tick += (_, _) => FlushLog();
 
         Files.CollectionChanged += (_, _) =>
         {
@@ -80,12 +82,12 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var h in _history.Load()) History.Add(h);
         RefreshHistoryTotals();
 
-        try { ExplorerMenuOn = ShellIntegrationService.IsRegistered(); } catch { }
+        try { ExplorerMenuOn = ShellIntegrationService.IsRegistered(); ShellIntegrationService.Refresh(); } catch { }
 
         // Files sent from Explorer's right-click menu while the window is already open
         App.FilesReceived += paths =>
         {
-            if (EngineReady) AddFiles(paths); else _arrivedEarly.AddRange(paths);
+            if (EngineReady) _ = AddFiles(paths); else _arrivedEarly.AddRange(paths);
         };
         _arrivedEarly.AddRange(App.StartupFiles);
 
@@ -103,7 +105,9 @@ public sealed partial class MainViewModel : ObservableObject
             _appearance.Use(ThemeChoice, remember: false);
             Settings.LoadMyPresets();
 
-            if (ToolBox.FfmpegEmbedded)
+            _ = Task.Run(UpdateService.CleanUp);
+
+            if (!ToolBox.IsInstalled && ToolBox.FfmpegEmbedded)
             {
                 IsUnpacking = true;
                 EngineText  = "Preparing…";
@@ -113,7 +117,7 @@ public sealed partial class MainViewModel : ObservableObject
                     UnpackMessage  = p.message;
                     EngineText     = p.message;
                 });
-                try { await ToolBox.UnpackFfmpegAsync(progress); }
+                try { await Task.Run(() => ToolBox.UnpackFfmpegAsync(progress)); }
                 catch (Exception ex)
                 {
                     EngineState = "Failed";
@@ -132,25 +136,27 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             }
 
+            _hardwareScan = FindHardwareAsync();   // started first: a batch pressed right away waits for its answer
             EngineState = "Ready";
             EngineText  = "FFmpeg ready";
 
             if (_arrivedEarly.Count > 0)
             {
-                AddFiles(_arrivedEarly.ToArray());
+                var early = _arrivedEarly.ToArray();
                 _arrivedEarly.Clear();
+                await AddFiles(early);
             }
 
             _ = CheckUpdatesQuietlyAsync();   // runs alongside the hardware scan; never blocks start-up
 
-            await FindHardwareAsync();
+            await _hardwareScan;
 
             try
             {
-                await ToolBox.UnpackMediaInfoAsync();
+                await Task.Run(() => ToolBox.UnpackMediaInfoAsync());
                 // Files added before MediaInfo was ready get their details now
                 foreach (var f in Files.Where(f => f.Info is null).ToList())
-                    f.Info = await InfoReader.ReadAsync(f.Path);
+                    f.Info ??= await InfoReader.ReadAsync(f.Path);
             }
             catch { /* details are optional */ }
         }
@@ -162,6 +168,8 @@ public sealed partial class MainViewModel : ObservableObject
                             "Husnexa", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
+
+    private Task _hardwareScan = Task.CompletedTask;
 
     private async Task FindHardwareAsync()
     {
@@ -231,8 +239,54 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Log(string line)
     {
-        void Append() => LogText = (LogText.Length > 60_000 ? "" : LogText) + line + "\n";
+        _logLines.Enqueue(line);
         var d = Application.Current?.Dispatcher;
-        if (d is null || d.CheckAccess()) Append(); else d.InvokeAsync(Append);
+        if (d is null) FlushLog(); else if (Interlocked.Exchange(ref _logPending, 1) == 0) d.InvokeAsync(_logTimer.Start);
+    }
+
+    // A broken file can make FFmpeg print thousands of warnings a second. They are collected and
+    // shown five times a second, so the window stays responsive.
+    private const int LogLimit = 60_000;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _logLines = new();
+    private readonly System.Windows.Threading.DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private int _logPending;
+
+    private void FlushLog()
+    {
+        _logTimer.Stop();
+        Interlocked.Exchange(ref _logPending, 0);
+
+        var text = new System.Text.StringBuilder(LogText);
+        while (_logLines.TryDequeue(out var line)) text.Append(line).Append('\n');
+        var all = text.ToString();
+        if (all.Length > LogLimit)
+        {
+            // Drop the oldest third, at a line break
+            var cut = all.IndexOf('\n', all.Length - LogLimit * 2 / 3);
+            all = all[(cut + 1)..];
+        }
+        LogText = all;
+    }
+
+    // ── Closing ──────────────────────────────────────────────────────────────
+    /// <summary>Asks before a running batch is stopped. Replaceable so automated checks need no dialog.</summary>
+    public static Func<bool> ConfirmQuit { get; set; } = () =>
+        MessageBox.Show("Files are still being compressed.\n\nStop and close Husnexa? The unfinished file is removed; your originals and finished files stay.",
+                        "Husnexa", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    /// <summary>Stops the batch and returns once its unfinished file is gone.</summary>
+    public async Task StopAsync()
+    {
+        Cancel();
+        try { await _batch; } catch { /* the reason is already on the file's card */ }
+    }
+
+    /// <summary>Last step before the process ends, whatever ended it (Windows shutting down included).</summary>
+    public void Leave()
+    {
+        ChildProcesses.EndAll();
+        if (IsRunning) DeleteQuietly(_unfinished, tries: 10);
+        Settings.SaveOptions();
+        _notify.Dispose();
     }
 }

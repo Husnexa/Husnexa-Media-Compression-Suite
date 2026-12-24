@@ -12,6 +12,9 @@ public sealed partial class MainViewModel
     [ObservableProperty] private bool   _updateAvailable;
     [ObservableProperty] private bool   _updateBusy;
     [ObservableProperty] private string _updateText = "";
+
+    /// <summary>Set once the installer is about to take over, so no new batch starts under it.</summary>
+    private bool _installing;
     [ObservableProperty] private bool   _checkUpdatesAtStart = UpdateService.LoadCheckAtStart();
 
     partial void OnCheckUpdatesAtStartChanged(bool value) => UpdateService.SaveCheckAtStart(value);
@@ -55,19 +58,32 @@ public sealed partial class MainViewModel
         UpdateBusy = true;
         try
         {
-            if (_update.InstallerUrl is null) { UpdateService.OpenPage(_update); return; }
+            if (!UpdateService.CanInstall(_update)) { UpdateService.OpenPage(_update); return; }
 
             UpdateText = "Downloading…";
-            var progress = new Progress<double>(p => UpdateText = $"Downloading… {p:0}%");
-            if (await UpdateService.InstallAsync(_update, progress))
+            var downloading = true;   // the last progress report may arrive after the download has ended
+            var progress = new Progress<double>(p => { if (downloading) UpdateText = $"Downloading… {p:0}%"; });
+            var installer = await UpdateService.DownloadAsync(_update, progress);
+            downloading = false;
+
+            // Never cut a compression short: the installer waits for its turn
+            while (IsRunning)
             {
-                UpdateText = "Starting the installer…";
-                System.Windows.Application.Current?.Shutdown();   // the installer replaces the running files
+                UpdateText = "Downloaded — installs when the queue is finished";
+                try { await _batch; } catch { /* the queue reports its own problems */ }
             }
+
+            _installing = true;
+            CompressAllCommand.NotifyCanExecuteChanged();
+            UpdateText = "Starting the installer…";
+            UpdateService.Start(installer);
+            System.Windows.Application.Current?.Shutdown();   // the installer replaces the running files
         }
         catch (Exception ex)
         {
-            UpdateText = "Download failed — opening the release page";
+            _installing = false;
+            CompressAllCommand.NotifyCanExecuteChanged();
+            UpdateText = "Update failed — opening the release page";
             Log("[update] " + ex.Message);
             if (_update is not null) UpdateService.OpenPage(_update);
         }
@@ -75,5 +91,9 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private void DismissUpdate() => UpdateAvailable = false;
+    private void DismissUpdate()
+    {
+        UpdateAvailable = false;
+        UpdateText = "";
+    }
 }

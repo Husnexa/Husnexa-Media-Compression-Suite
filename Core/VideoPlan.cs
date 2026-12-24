@@ -38,14 +38,24 @@ public sealed class VideoPlan
                 notes.Add($"{label} source: using H.265 10-bit so the colours survive.");
             }
             // Only NVIDIA's HEVC encoder is trusted with 10-bit here; others use the CPU.
-            if (gpu is not null && gpu.Maker != Core.GpuMaker.Nvidia && codec is VideoCodec.H264 or VideoCodec.H265)
+            if (gpu is not null && gpu.Maker != Core.GpuMaker.Nvidia && codec == VideoCodec.H265)
             {
                 gpu = null;
                 notes.Add($"{label} source: encoding on the CPU for full 10-bit quality.");
             }
         }
 
+        // "Lossless" is only real on NVIDIA and on the CPU encoders; AMD and Intel stop just short of it.
+        if (p.Rate == RateMode.Crf && p.Crf <= 0 && gpu is not null && gpu.Maker != Core.GpuMaker.Nvidia &&
+            codec is VideoCodec.H264 or VideoCodec.H265)
+        {
+            gpu = null;
+            notes.Add("Lossless quality: encoding on the CPU, because this graphics card cannot do it.");
+        }
+
         var hwEncoder = gpu?.EncoderFor(codec);
+        if (gpu is not null && hwEncoder is null && codec == VideoCodec.H265)
+            notes.Add($"{gpu.Label} cannot encode H.265: encoding on the CPU.");
         var encoder = hwEncoder ?? codec switch
         {
             VideoCodec.H265 => "libx265",
@@ -67,15 +77,21 @@ public sealed class VideoPlan
 
     public bool IsWebm => Container == ".webm";
 
-    public string AudioDescription => _p.Audio switch
+    /// <summary>What the user should know about the audio and the size target, for a file of this length.</summary>
+    public IEnumerable<string> LengthNotes(double seconds)
     {
-        AudioChoice.Keep  => "original (untouched)",
-        AudioChoice.Strip => "none",
-        _ when IsWebm     => "Opus (WebM needs Opus)",
-        AudioChoice.Aac   => "AAC",
-        AudioChoice.Mp3   => "MP3",
-        _                 => "Opus",
-    };
+        if (_p.Audio == AudioChoice.Keep && _src.AudioCodecs.Count > 0)
+        {
+            var tracks = AudioTracks(seconds);
+            for (var i = 0; i < tracks.Count; i++)
+                if (!tracks[i].IsCopy)
+                    yield return $"audio track {i + 1} ({_src.AudioCodecs[i].ToUpperInvariant()}) cannot be kept as it is " +
+                                 (CanHold(_src.AudioCodecs[i]) ? "within this file size" : $"in a {Container} file") +
+                                 $": converting it to {(tracks[i].Codec == "libopus" ? "Opus" : "AAC")} {tracks[i].Kbps} kbps.";
+        }
+        if (_p.Rate == RateMode.TargetSize && seconds > 0 && RoomForVideo(seconds) < MinVideoKbps)
+            yield return $"{_p.TargetMb} MB is too little for this length: the result will be bigger.";
+    }
 
     // ── Build the command ────────────────────────────────────────────────────
     public ArgList Command(string input, string output, VideoPass pass = VideoPass.Single,
@@ -122,7 +138,7 @@ public sealed class VideoPlan
         }
 
         if (_p.Audio == AudioChoice.Strip) a.Add("-an");
-        else AddAudio(a);
+        else AddAudio(a, seconds);
 
         a.AddRaw(_p.ExtraFlags);
         a.Add("-y").Add(output);
@@ -144,7 +160,7 @@ public sealed class VideoPlan
 
             case RateMode.Bitrate:
                 a.Add("-b:v", $"{_p.VideoKbps}k");
-                AddNvencQuality(a);
+                AddTuning(a);
                 break;
 
             case RateMode.TargetSize:
@@ -152,28 +168,39 @@ public sealed class VideoPlan
                 a.Add("-b:v", $"{kbps}k");
                 if (TwoPass)
                 {
-                    a.Add("-pass", first ? 1 : 2);
-                    a.AddIf(!string.IsNullOrEmpty(passLog), "-passlogfile", passLog ?? "");
+                    // ":v" matters: without it the audio encoder looks for a log of its own and gives up
+                    a.Add("-pass:v", first ? 1 : 2);
+                    a.AddIf(!string.IsNullOrEmpty(passLog), "-passlogfile:v", passLog ?? "");
                 }
                 else
                 {
                     // Hardware encoders ignore -pass, so cap the single pass instead.
                     a.Add("-maxrate", $"{kbps}k").Add("-bufsize", $"{kbps * 2}k");
                 }
-                AddNvencQuality(a);
+                AddTuning(a);
                 break;
         }
     }
 
-    private void AddNvencQuality(ArgList a)
+    /// <summary>Speed / quality switches an encoder needs in every rate mode.</summary>
+    private void AddTuning(ArgList a)
     {
-        if (!Encoder.Contains("nvenc")) return;
-        a.Add("-preset", "p7").Add("-tune", "hq").Add("-rc-lookahead", 32).Add("-spatial-aq", 1);
+        if (Encoder.Contains("nvenc"))
+            a.Add("-preset", "p7").Add("-tune", "hq").Add("-rc-lookahead", 32).Add("-spatial-aq", 1);
+        else if (Encoder == "libvpx-vp9")
+            a.Add("-row-mt", 1).Add("-deadline", "good").Add("-cpu-used", 1);
+        else if (Encoder == "libaom-av1")
+            a.Add("-row-mt", 1).Add("-cpu-used", 4);
     }
+
+    /// <summary>The slider uses x264's 0–51 scale; VP9 and AV1 count 0–63 for the same range.</summary>
+    private static int To63(int crf) => (int)Math.Round(crf * 63 / 51.0);
 
     private void AddConstantQuality(ArgList a)
     {
         var q = _p.Crf;
+        if (q <= 0) { AddLossless(a); return; }
+
         if (Encoder.Contains("nvenc"))
         {
             a.Add("-rc", "vbr").Add("-cq", q).Add("-b:v", "0").Add("-preset", "p7").Add("-tune", "hq")
@@ -181,22 +208,39 @@ public sealed class VideoPlan
         }
         else if (Encoder.Contains("amf"))
         {
-            a.Add("-quality", "quality").Add("-rc", "cqp").Add("-qp_i", q).Add("-qp_p", q).Add("-qp_b", q);
+            a.Add("-quality", "quality").Add("-rc", "cqp").Add("-qp_i", q).Add("-qp_p", q);
+            a.AddIf(Encoder == "h264_amf", "-qp_b", q.ToString());   // the H.265 encoder has no B-frame setting
         }
         else if (Encoder.Contains("qsv"))
         {
-            a.Add("-preset", "veryslow").Add("-global_quality", q).Add("-look_ahead", 1);
+            a.Add("-preset", "veryslow").Add("-global_quality", q);
+            a.AddIf(Encoder == "h264_qsv", "-look_ahead", "1");      // H.264 only
         }
         else if (Encoder == "libvpx-vp9")
         {
             // -b:v 0 turns -crf into true constant quality (otherwise a low default cap applies)
-            a.Add("-crf", q).Add("-b:v", "0").Add("-row-mt", 1).Add("-deadline", "good").Add("-cpu-used", 1);
+            a.Add("-crf", To63(q)).Add("-b:v", "0");
+            AddTuning(a);
         }
         else if (Encoder == "libaom-av1")
         {
-            a.Add("-crf", q).Add("-b:v", "0").Add("-row-mt", 1).Add("-cpu-used", 4);
+            a.Add("-crf", To63(q)).Add("-b:v", "0");
+            AddTuning(a);
         }
         else a.Add("-crf", q);
+    }
+
+    /// <summary>Slider at 0. Each encoder has its own switch for "every pixel identical".</summary>
+    private void AddLossless(ArgList a)
+    {
+        if (Encoder.Contains("nvenc")) { a.Add("-preset", "p7").Add("-tune", "lossless"); return; }
+        switch (Encoder)
+        {
+            case "libx265":    a.Add("-x265-params", "lossless=1"); break;
+            case "libvpx-vp9": a.Add("-lossless", 1); AddTuning(a); break;
+            case "libaom-av1": a.Add("-crf", 0).Add("-b:v", "0"); AddTuning(a); break;
+            default:           a.Add("-crf", 0); break;
+        }
     }
 
     private void AddSpeedPreset(ArgList a)
@@ -208,18 +252,15 @@ public sealed class VideoPlan
     }
 
     /// <summary>Video bit rate that makes the whole file land near the chosen size.</summary>
-    public int TargetKbps(double seconds)
-    {
-        var secs     = seconds > 0 ? seconds : 60.0;
-        var totalKb  = _p.TargetMb * 8192.0;
-        var audioKbps = _p.Audio switch
-        {
-            AudioChoice.Strip => 0,
-            AudioChoice.Keep  => 256,   // leave room for a typical original track
-            _                 => _p.AudioKbps,
-        };
-        return Math.Max(100, (int)(totalKb / secs - audioKbps));
-    }
+    public int TargetKbps(double seconds) => Math.Max(MinVideoKbps, RoomForVideo(seconds));
+
+    private const int MinVideoKbps = 100;
+
+    /// <summary>Everything the size target allows per second, less ~1.5% for the container itself.</summary>
+    private double TotalKbps(double seconds) => _p.TargetMb * 8192.0 * 0.985 / (seconds > 0 ? seconds : 60.0);
+
+    private int RoomForVideo(double seconds) =>
+        (int)(TotalKbps(seconds) - AudioTracks(seconds).Sum(t => t.Kbps));
 
     // ── Colour / bit depth ───────────────────────────────────────────────────
     private void AddColour(ArgList a)
@@ -281,26 +322,71 @@ public sealed class VideoPlan
     private static readonly HashSet<string> WebmFriendly = new(StringComparer.OrdinalIgnoreCase)
         { "opus", "vorbis" };
 
-    private void AddAudio(ArgList a)
+    /// <summary>libopus refuses some surround layouts, such as the "5.1(side)" of AC-3 and DTS; this renames them.</summary>
+    public const string OpusLayouts = "aformat=channel_layouts=7.1|5.1|quad|stereo|mono";
+
+    /// <summary>What happens to one audio track. Kbps is what it will take up, so a size target can leave room.</summary>
+    private readonly record struct AudioTrackPlan(string Codec, int Kbps)
     {
-        if (_p.Audio == AudioChoice.Keep)
+        public bool IsCopy => Codec == "copy";
+    }
+
+    private bool CanHold(string codec) =>
+        Container == ".mkv" || (IsWebm ? WebmFriendly : Mp4Friendly).Contains(codec);
+
+    private IReadOnlyList<AudioTrackPlan> AudioTracks(double seconds)
+    {
+        if (_p.Audio == AudioChoice.Strip) return [];
+
+        // Nothing is known about the file yet (command preview): assume one ordinary track
+        var probed = _src.Seconds > 0 || _src.AudioCodecs.Count > 0;
+        if (probed && _src.AudioCodecs.Count == 0) return [];
+        var count = Math.Max(1, _src.AudioCodecs.Count);
+
+        if (_p.Audio != AudioChoice.Keep)
         {
-            var known = _src.AudioCodecs.Count > 0;
-            var fits  = !known || Container == ".mkv" ||
-                        _src.AudioCodecs.All(c => (IsWebm ? WebmFriendly : Mp4Friendly).Contains(c));
-            if (fits) a.Add("-c:a", "copy");
-            else if (IsWebm) a.Add("-c:a", "libopus").Add("-b:a", "256k");
-            else a.Add("-c:a", "aac").Add("-b:a", "320k");
-            return;
+            var lib = IsWebm ? "libopus" : _p.Audio switch
+            {
+                AudioChoice.Mp3  => "libmp3lame",
+                AudioChoice.Opus => "libopus",
+                _                => "aac",
+            };
+            return Enumerable.Repeat(new AudioTrackPlan(lib, _p.AudioKbps), count).ToList();
         }
 
-        var lib = IsWebm ? "libopus" : _p.Audio switch
+        if (!probed) return [new("copy", 256)];
+
+        var better = IsWebm ? new AudioTrackPlan("libopus", 256) : new AudioTrackPlan("aac", 320);
+        var tracks = _src.AudioCodecs
+            .Select((c, i) => CanHold(c) ? new AudioTrackPlan("copy", _src.AudioKbps.ElementAtOrDefault(i)) : better)
+            .ToList();
+
+        // A fixed file size: the original audio stays only when its size is known and leaves room for the picture
+        if (_p.Rate == RateMode.TargetSize)
         {
-            AudioChoice.Mp3  => "libmp3lame",
-            AudioChoice.Opus => "libopus",
-            _                => "aac",
-        };
-        a.Add("-c:a", lib).Add("-b:a", $"{_p.AudioKbps}k");
+            var total = TotalKbps(seconds);
+            if (tracks.Any(t => t.Kbps <= 0) || tracks.Sum(t => t.Kbps) > total * 0.4)
+            {
+                var each = (int)Math.Clamp(total * 0.25 / count, 48, 192);
+                return tracks.Select(t => t.IsCopy && t.Kbps > 0 && t.Kbps <= each ? t : better with { Kbps = each }).ToList();
+            }
+        }
+        return tracks;
+    }
+
+    private void AddAudio(ArgList a, double seconds)
+    {
+        var tracks = AudioTracks(seconds);
+        var same   = tracks.Distinct().Count() <= 1 || tracks.All(t => t.IsCopy);
+
+        for (var i = 0; i < (same ? Math.Min(1, tracks.Count) : tracks.Count); i++)
+        {
+            var at = same ? "" : $":{i}";
+            a.Add("-c:a" + at, tracks[i].Codec);
+            if (tracks[i].IsCopy) continue;
+            a.Add("-b:a" + at, $"{tracks[i].Kbps}k");
+            a.AddIf(tracks[i].Codec == "libopus", "-filter:a" + at, OpusLayouts);
+        }
     }
 
     // ── Subtitles ────────────────────────────────────────────────────────────

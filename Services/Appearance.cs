@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
@@ -10,8 +9,7 @@ public enum AppTheme { Dark, Light }
 /// <summary>Light/dark theme: follows Windows by default, or the user's saved choice.</summary>
 public sealed class Appearance
 {
-    private static readonly string File_ =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Husnexa", "settings.json");
+    private static readonly string FilePath = JsonFile.PathOf("settings.json");
 
     private sealed record Saved(string Theme = "Auto");
 
@@ -59,24 +57,12 @@ public sealed class Appearance
         catch { return false; }
     }
 
-    private static string LoadChoice()
-    {
-        try
-        {
-            return File.Exists(File_)
-                ? JsonSerializer.Deserialize<Saved>(File.ReadAllText(File_))?.Theme ?? "Auto"
-                : "Auto";
-        }
-        catch { return "Auto"; }
-    }
+    private static string LoadChoice() =>
+        JsonFile.Load(FilePath, text => JsonSerializer.Deserialize<Saved>(text)?.Theme, "Auto");
 
     private static void Persist(string choice)
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
-            File.WriteAllText(File_, JsonSerializer.Serialize(new Saved(choice)));
-        }
+        try { JsonFile.Save(FilePath, new Saved(choice)); }
         catch { /* a theme choice is not worth an error */ }
     }
 }

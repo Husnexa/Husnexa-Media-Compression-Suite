@@ -112,12 +112,12 @@
                         Value="{Binding Settings.Crf, Mode=TwoWay}"
                         AutomationProperties.Name="Quality, CRF. Lower is better quality"/>
                 <Grid Margin="2,0,2,0">
-                  <TextBlock Text="lossless" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Left"/>
+                  <TextBlock Text="0 = lossless" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Left"/>
                   <TextBlock Text="balanced" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Center"/>
                   <TextBlock Text="smallest" FontSize="10.5" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Right"/>
                 </Grid>
                 <TextBlock Style="{StaticResource Hint}"
-                           Text="18 or lower = no visible difference from the original. Higher numbers make smaller files but a softer picture."/>
+                           Text="18 or lower = no visible difference from the original. Higher numbers make smaller files but a softer picture. 0 keeps every pixel, and the file is usually bigger than the original."/>
               </StackPanel>
 
               <!-- Bitrate -->
@@ -179,12 +179,15 @@
                 </TextBlock>
               </Border>
               <ComboBox SelectedIndex="{Binding Settings.AudioIndex}" AutomationProperties.Name="Audio">
-                <ComboBoxItem Content="Keep original  (no quality loss)"/>
+                <ComboBoxItem Content="Keep original  (when possible)"/>
                 <ComboBoxItem Content="AAC"/>
                 <ComboBoxItem Content="MP3"/>
                 <ComboBoxItem Content="Opus"/>
                 <ComboBoxItem Content="Strip audio (video only)"/>
               </ComboBox>
+              <TextBlock Style="{StaticResource Hint}"
+                         Visibility="{Binding Settings.AudioIndex, Converter={StaticResource EqVis}, ConverterParameter=0}"
+                         Text="AAC, MP3, AC-3 and ALAC are copied untouched. Audio that the new file type cannot hold (DTS, PCM, FLAC…), or that is too big for a fixed file size, becomes high-quality AAC or Opus."/>
               <StackPanel Margin="0,14,0,0" Visibility="{Binding Settings.AudioIndex, Converter={StaticResource EqVis}, ConverterParameter=1|2|3}">
                 <Grid>
                   <TextBlock Text="Bitrate" FontSize="12.5" Foreground="{DynamicResource Text2Brush}"/>
@@ -234,6 +237,9 @@
                 <ComboBoxItem Content="Same as original"/>
               </ComboBox>
               <TextBlock Style="{StaticResource Hint}"
+                         Visibility="{Binding Settings.ImageFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=4}"
+                         Text="JPG, PNG and WebP keep their format. BMP and TIFF become PNG: every pixel stays identical."/>
+              <TextBlock Style="{StaticResource Hint}"
                          Visibility="{Binding Settings.ImageFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=1}"
                          Text="Every pixel stays identical. Great for PNG screenshots and graphics (about 25–30% smaller). Photos (JPG) usually get bigger — use normal WebP for those."/>
             </StackPanel>
@@ -281,7 +287,7 @@
               </ComboBox>
               <TextBlock Style="{StaticResource Hint}"
                          Visibility="{Binding Settings.SoundFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=0}"
-                         Text="WAV / FLAC become FLAC — about half the size, sound identical bit for bit. MP3, M4A and other already-compressed files are kept exactly as they are (only cover art is removed), because shrinking them further always costs quality."/>
+                         Text="WAV / FLAC become FLAC — about half the size, sound identical bit for bit (only 32-bit float recordings are rounded, to 24 bits). MP3, M4A and other already-compressed files are kept exactly as they are (only cover art is removed), because shrinking them further always costs quality."/>
             </StackPanel>
 
             <StackPanel Style="{StaticResource Section}" Visibility="{Binding Settings.SoundFormatIndex, Converter={StaticResource EqVis}, ConverterParameter=1|2|3}">
@@ -305,6 +311,8 @@
                 <TextBox Grid.Column="2" Text="{Binding Settings.TrimToText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Trim end"/>
               </Grid>
               <TextBlock Style="{StaticResource Hint}" Text="Start and end, like 0:30 and 1:30. Leave empty to keep the whole file."/>
+              <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource DangerBrush}" Text="{Binding Settings.TrimError}"
+                         Visibility="{Binding Settings.TrimError, Converter={StaticResource TextVis}}"/>
             </StackPanel>
           </StackPanel>
 

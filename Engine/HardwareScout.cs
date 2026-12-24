@@ -42,7 +42,14 @@ public static class HardwareScout
             if (ok)
             {
                 log.AppendLine($"{c.H264}: works");
-                var h265 = listing.Contains(c.H265) ? c.H265 : null;
+                // Older cards list H.265 but cannot do it, so it has to pass the same test
+                string? h265 = null;
+                if (listing.Contains(c.H265))
+                {
+                    var (ok265, why265) = await TryEncodeAsync(c.H265, ct);
+                    if (ok265) h265 = c.H265;
+                    log.AppendLine($"{c.H265}: {(ok265 ? "works" : "failed — " + Explain(c.H265, why265))}");
+                }
                 return (new HardwareProfile(c.Maker, c.Label, c.Hex, c.H264, h265), log.ToString());
             }
             log.AppendLine($"{c.H264}: failed — {Explain(c.H264, why)}");
@@ -62,8 +69,12 @@ public static class HardwareScout
         if (encoder.EndsWith("_amf")) { args.Add("-usage"); args.Add("transcoding"); }
         args.AddRange(["-f", "null", "NUL"]);
 
-        var (exit, _, err) = await ToolBox.CaptureAsync(ToolBox.Ffmpeg, args, ct);
-        return (exit == 0, err.Trim());
+        try
+        {
+            var (exit, _, err) = await ToolBox.CaptureAsync(ToolBox.Ffmpeg, args, ct, limitSeconds: 20);
+            return (exit == 0, err.Trim());
+        }
+        catch (TimeoutException) { return (false, "the graphics driver did not answer"); }
     }
 
     private static string Explain(string encoder, string raw)

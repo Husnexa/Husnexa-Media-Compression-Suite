@@ -1,7 +1,8 @@
-using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Husnexa.Core;
+using Husnexa.Services;
 
 namespace Husnexa.Models;
 
@@ -70,10 +71,13 @@ public static class Sizes
 /// <summary>Built-in presets plus the user's own, kept in %APPDATA%\Husnexa\presets.json.</summary>
 public sealed class PresetStore
 {
-    private static readonly string FilePath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Husnexa", "presets.json");
+    private static readonly string FilePath = JsonFile.PathOf("presets.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+
+    // Also understands "codec": "H265" in a file edited by hand. Writing keeps the numbers older versions read.
+    private static readonly JsonSerializerOptions Lenient =
+        new() { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
 
     public static IReadOnlyList<Preset> BuiltIn { get; } =
     [
@@ -94,20 +98,22 @@ public sealed class PresetStore
         SizeIndex = Math.Max(sizeIndex, 1), AudioIndex = audio, AudioKbps = kbps,
     };
 
-    public List<Preset> LoadMine()
+    public List<Preset> LoadMine() => JsonFile.Load(FilePath, Read, new List<Preset>());
+
+    /// <summary>One unreadable preset is skipped (the file is copied aside first); the others still load.</summary>
+    private static List<Preset> Read(string text)
     {
-        try
+        var mine = new List<Preset>();
+        var damaged = false;
+        foreach (var node in JsonNode.Parse(text)?.AsArray() ?? [])
         {
-            return File.Exists(FilePath)
-                ? JsonSerializer.Deserialize<List<Preset>>(File.ReadAllText(FilePath), Json) ?? new()
-                : new();
+            try { if (node.Deserialize<Preset>(Lenient) is { Name.Length: > 0 } p) mine.Add(p); }
+            catch (JsonException) { damaged = true; }
         }
-        catch { return new(); }
+        if (damaged) JsonFile.SetAside(FilePath);
+        return mine;
     }
 
-    public void SaveMine(IEnumerable<Preset> presets)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(presets.ToList(), Json));
-    }
+    /// <summary>Throws when %APPDATA% cannot be written; the caller tells the user.</summary>
+    public void SaveMine(IEnumerable<Preset> presets) => JsonFile.Save(FilePath, presets.ToList(), Json);
 }

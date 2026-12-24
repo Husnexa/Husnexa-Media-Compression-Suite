@@ -68,12 +68,12 @@ public sealed partial class MediaItem : ObservableObject
         Resolution = r.Resolution;
         Codec      = r.Codec;
         Fps        = Kind == MediaKind.Video ? r.Fps : "";
-        if (Kind == MediaKind.Image) Duration = "";   // a still picture has no length
         Bitrate    = r.Bitrate;
+        if (Kind == MediaKind.Image) Duration = Bitrate = "";   // a still picture has neither
     }
 
     public ForecastInput ForecastInput =>
-        new(Kind, Name, Bytes, Facts.Seconds, Facts.Width, Facts.Height, Facts.Fps);
+        new(Kind, Name, Bytes, Facts.Seconds, Facts.Width, Facts.Height, Facts.Fps, Facts);
 
     // ── Rich details from MediaInfo (before and after) ───────────────────────
     [ObservableProperty]

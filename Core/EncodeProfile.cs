@@ -14,7 +14,7 @@ public sealed record HardwareProfile(GpuMaker Maker, string Label, string BadgeH
 }
 
 /// <summary>Everything the user can choose, for every kind of file. Plain data, no UI.</summary>
-public sealed class EncodeProfile
+public sealed record EncodeProfile
 {
     // ── Video ────────────────────────────────────────────────────────────────
     public VideoCodec Codec     { get; init; } = VideoCodec.H264;
@@ -41,6 +41,9 @@ public sealed class EncodeProfile
     public double? TrimTo   { get; init; }
 
     public bool IsTrimmed => TrimFrom is > 0 || TrimTo is > 0;
+
+    /// <summary>A still picture has no length, so the trim boxes never apply to it.</summary>
+    public bool Trims(MediaKind kind) => kind != MediaKind.Image && IsTrimmed;
 
     // ── Images ───────────────────────────────────────────────────────────────
     public ImageTarget ImageFormat   { get; init; } = ImageTarget.WebP;
@@ -81,6 +84,8 @@ public sealed record SourceFacts
     public string Space     { get; init; } = "";
 
     public IReadOnlyList<string> AudioCodecs    { get; init; } = [];
+    /// <summary>Bit rate of each audio track, in the same order; 0 when the file does not say.</summary>
+    public IReadOnlyList<int>    AudioKbps      { get; init; } = [];
     public IReadOnlyList<string> SubtitleCodecs { get; init; } = [];
 
     /// <summary>Set when an MP4 edit list hides most of the footage (see Prober).</summary>
