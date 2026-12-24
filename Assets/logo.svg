@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Husnexa Media Compression Suite">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#16C3E8"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
+  <!-- An H whose crossbar is two arrows pressing inwards -->
+  <g fill="#fff">
+    <rect x="48" y="54" width="34" height="148" rx="12"/>
+    <rect x="174" y="54" width="34" height="148" rx="12"/>
+    <g stroke="#fff" stroke-width="6" stroke-linejoin="round">
+      <path d="M78 117H95V99L117 128L95 157V139H78Z"/>
+      <path d="M178 117H161V99L139 128L161 157V139H178Z"/>
+    </g>
+  </g>
+</svg>
