@@ -6,7 +6,7 @@
 
 <p align="center">
   Make videos, images and audio smaller while keeping them looking and sounding the same.<br>
-  Windows 10 / 11 · by M.Husnan
+  Windows 10 / 11 · by M. Husnan
 </p>
 
 <p align="center">
@@ -123,8 +123,8 @@ Questions, problems or ideas: email **[support@husnexa.pk](mailto:support@husnex
 
 Website: **[husnexa.pk/apps/media-compression-suite](https://husnexa.pk/apps/media-compression-suite/)**
 
-## Licence
+## License
 
-Husnexa is released under the [MIT License](LICENSE) — © 2026 M.Husnan.
+Husnexa is released under the [MIT License](LICENSE) — © 2026 M. Husnan.
 
 FFmpeg (GPL) and MediaInfo (BSD) are included with their own licences — see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which is also installed next to the app together with the [GPL text](LICENSE.GPLv3.txt).
